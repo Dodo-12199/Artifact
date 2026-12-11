@@ -156,6 +156,10 @@ input[type=range]{flex:1;accent-color:var(--acc);height:28px;touch-action:pan-y}
 
 #wsvg.calm *{animation:none!important}
 #wsvg .wi.off{display:none}
+
+#pwIn{width:100%;margin-top:10px;padding:15px 18px;border-radius:16px;border:2px solid transparent;background:rgba(255,255,255,.9);font-weight:800;font-size:16px;text-align:center;outline:0;transition:border .2s,box-shadow .2s;user-select:text;-webkit-user-select:text}
+#pwIn:focus{border-color:var(--acc);box-shadow:0 0 0 4px rgba(255,122,89,.2)}
+#nameIn[readonly]{opacity:.7}
 </style>
 </head>
 <body>
@@ -167,6 +171,7 @@ input[type=range]{flex:1;accent-color:var(--acc);height:28px;touch-action:pan-y}
     <h1>Arch<span>ipel</span></h1>
     <p>Crée ton île, navigue, rends visite aux autres joueurs.</p>
     <input id="nameIn" maxlength="14" placeholder="Ton pseudo" autocomplete="off" spellcheck="false">
+    <input id="pwIn" type="password" placeholder="Mot de passe (6 caractères min.)" autocomplete="current-password" style="display:none">
     <button class="btn pri" id="joinBtn">Rejoindre le serveur</button>
     <div class="status"><span class="dot" id="netDot"></span><span id="netTxt">Connexion…</span></div>
   </div>
@@ -224,7 +229,7 @@ input[type=range]{flex:1;accent-color:var(--acc);height:28px;touch-action:pan-y}
 <p><b>⭐ Tu montes de niveau.</b> Produire et construire donne de l'XP. Chaque niveau débloque des décors, la caserne, les navires…</p>
 <p><b>🌍 Tu rencontres les autres.</b> Cadeaux, alliances, défis de 24 h. Les guerres ne s'ouvrent qu'au niveau 6 : avant, personne ne peut t'attaquer.</p>
 <p><b>🎯 Suis l'objectif</b> affiché en haut : il te guide pas à pas.</p>
-<button class="btn pri" id="howOk">C'est parti !</button></div></div>
+<button class="btn pri" id="howOk">C'est parti !</button><button class="btn sec" id="logoutBtn" style="display:none">Changer de compte</button></div></div>
 <div id="toast" class="glass"></div>
 
 <script>
@@ -241,33 +246,52 @@ window.ARCHIPEL_FIREBASE = {
 </script>
 <script>
 /* ===== Archipel – pont Firebase =====
-   Fournit claude.use('user' | 'db' | 'room') avec Firebase (Auth anonyme + Realtime Database),
+   Fournit claude.use('user' | 'db' | 'room') avec Firebase (compte pseudo + mot de passe, Realtime Database),
    pour que le jeu fonctionne hors de Claude. Le reste du code ne change pas. */
 (()=>{
   const CFG=window.ARCHIPEL_FIREBASE||{},V='10.14.1',BASE=`https://www.gstatic.com/firebasejs/${V}/`;
-  const ok=CFG.apiKey&&!/^COLLE|^YOUR|^xxx/i.test(CFG.apiKey)&&CFG.databaseURL&&!/^COLLE|^YOUR|^xxx/i.test(CFG.databaseURL);
+  const bad=v=>!v||/^COLLE|^YOUR|^xxx/i.test(String(v));
+  const ok=!bad(CFG.apiKey)&&!bad(CFG.databaseURL);
   const clean=o=>JSON.parse(JSON.stringify(o===undefined?null:o));   // retire undefined / NaN
-  const timeout=(p,ms)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(new Error('délai dépassé')),ms))]);
-  let boot=null;
-  function init(){
-    if(boot)return boot;
-    boot=(async()=>{
-      if(!ok)throw new Error('Firebase non configuré (voir le bloc ARCHIPEL_FIREBASE)');
-      const[{initializeApp},A,D]=await Promise.all([import(BASE+'firebase-app.js'),import(BASE+'firebase-auth.js'),import(BASE+'firebase-database.js')]);
-      const app=initializeApp(CFG),auth=A.getAuth(app);
-      const user=await new Promise((res,rej)=>{
-        const off=A.onAuthStateChanged(auth,u=>{if(u){off();res(u)}});
-        A.signInAnonymously(auth).catch(rej);
-      });
-      return{db:D.getDatabase(app),D,uid:user.uid};
-    })();
-    return boot;
-  }
+  const slug=p=>String(p||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,20);
+
+  /* ---- chargement du SDK + compte ---- */
+  let sdkP=null,user=null,resolveLogin;const loginP=new Promise(r=>resolveLogin=r);
+  const sdk=()=>sdkP||(sdkP=(async()=>{
+    if(!ok)throw new Error('Firebase non configuré (voir le bloc ARCHIPEL_FIREBASE)');
+    const[{initializeApp},A,D]=await Promise.all([import(BASE+'firebase-app.js'),import(BASE+'firebase-auth.js'),import(BASE+'firebase-database.js')]);
+    const app=initializeApp(CFG);return{A,D,auth:A.getAuth(app),db:D.getDatabase(app)};
+  })());
+  const setUser=u=>{user=u;resolveLogin(u);return u};
+
+  window.ARCHIPEL_LOGIN=ok;
+  window.ArchipelAuth={
+    slug,pseudo:()=>user&&user.displayName||'',
+    /* déjà connecté sur cet appareil ? renvoie le pseudo, sinon null */
+    async restore(){
+      const S=await sdk();
+      const u=await new Promise(res=>{const off=S.A.onAuthStateChanged(S.auth,x=>{off();res(x)})});
+      if(u&&u.email){setUser(u);return u.displayName||u.email.split('@')[0]}
+      return null;
+    },
+    /* se connecte, ou crée le compte si le pseudo n'existe pas encore */
+    async login(pseudo,pass){
+      const S=await sdk(),email=slug(pseudo)+'@archipel.game';let cred;
+      try{cred=await S.A.signInWithEmailAndPassword(S.auth,email,pass)}
+      catch(e){
+        if(!['auth/user-not-found','auth/invalid-credential','auth/invalid-login-credentials'].includes(e.code))throw e;
+        try{cred=await S.A.createUserWithEmailAndPassword(S.auth,email,pass);await S.A.updateProfile(cred.user,{displayName:pseudo})}
+        catch(e2){if(e2.code==='auth/email-already-in-use')throw Object.assign(new Error('bad-pass'),{code:'bad-pass'});throw e2}
+      }
+      setUser(cred.user);return cred.user.displayName||pseudo;
+    },
+    async logout(){const S=await sdk();await S.A.signOut(S.auth);user=null}
+  };
 
   const make={
     user:F=>({id:async()=>F.uid,isOwner:async()=>false,canEdit:async()=>false,can:()=>null}),
 
-    /* base de données : API de type « collection / doc » au-dessus de la Realtime Database */
+    /* base de données : API « collection / doc » au-dessus de la Realtime Database */
     db:F=>{
       const{db,D}=F,R=p=>D.ref(db,p);
       const coll=(path,q)=>({
@@ -300,8 +324,9 @@ window.ARCHIPEL_FIREBASE = {
     }
   };
 
+  /* le jeu attend la connexion du joueur avant d'ouvrir la base */
   window.claude={use:async name=>{
-    try{const F=await timeout(init(),15000);return make[name]?make[name](F):null}
+    try{const S=await sdk(),u=await loginP;return make[name]?make[name]({...S,uid:u.uid}):null}
     catch(e){console.warn('Firebase indisponible :',e&&e.message||e);return null}
   }};
 })();
@@ -1083,12 +1108,13 @@ const Game=(()=>{
   const dbIsl=new Map(),peers=new Map();
 
   /* île locale de secours */
-  try{const c=JSON.parse(LS('arch.cfg')||'null');if(c){me.cfg=ISL.sanitize(c);me.slot=Math.max(0,parseInt(LS('arch.slot'))||0)}}catch(e){}
-  try{Game.load(JSON.parse(LS('arch.g')||'null'))}catch(e){Game.load(null)}
+  if(!window.ARCHIPEL_LOGIN)try{const c=JSON.parse(LS('arch.cfg')||'null');if(c){me.cfg=ISL.sanitize(c);me.slot=Math.max(0,parseInt(LS('arch.slot'))||0)}}catch(e){}
+  if(!window.ARCHIPEL_LOGIN)try{Game.load(JSON.parse(LS('arch.g')||'null'))}catch(e){Game.load(null)}
+  let signedIn=false,firstSnapRes;const firstSnap=new Promise(r=>firstSnapRes=r);
   $('#nameIn').value=me.name;
   const myKey=()=>me.uid||me.sid;
   const setStatus=(on,t)=>{$('#netDot').classList.toggle('on',on);$('#netTxt').textContent=t};
-  const updJoin=()=>{$('#joinBtn').textContent=me.cfg?'Reprendre mon île':'Rejoindre le serveur'};
+  const updJoin=()=>{$('#joinBtn').textContent=window.ARCHIPEL_LOGIN?'Jouer':(me.cfg?'Reprendre mon île':'Rejoindre le serveur')};
   updJoin();
 
   /* ---- décor de l'écran d'accueil ---- */
@@ -1118,10 +1144,10 @@ const Game=(()=>{
   /* ---- base de données (îles persistantes) ---- */
   async function startDb(){
     try{db=await claude.use('db')}catch(e){db=null}
-    if(!db||!me.uid){setStatus(!!room,room?'Multijoueur en direct':'Mode solo (non connecté)');return}
+    if(!db||!me.uid){setStatus(!!room,room?'Multijoueur en direct':'Mode solo (non connecté)');firstSnapRes();return}
     const t=setTimeout(()=>setStatus(!!room,'Mode solo (base indisponible)'),10000);
     const onSnap=snap=>{
-      clearTimeout(t);dbIsl.clear();
+      clearTimeout(t);dbIsl.clear();setTimeout(firstSnapRes,0);
       for(const d of snap.docs){const v=d.data();if(!v||!v.cfg)continue;
         dbIsl.set(d.id,{cfg:ISL.sanitize(v.cfg),slot:Math.max(0,Math.min(300,parseInt(v.slot)||0)),owner:String(v.name||'?').slice(0,14),raw:v.g||null,g:v.g?Game.pub(v.g):null})}
       const mine=dbIsl.get(me.uid);
@@ -1200,7 +1226,7 @@ const Game=(()=>{
     pubPresence();
   }
   (async()=>{
-    setTimeout(()=>{if(!room&&!db)setStatus(false,'Mode solo (hors ligne)')},6000);
+    if(!window.ARCHIPEL_LOGIN)setTimeout(()=>{if(!room&&!db)setStatus(false,'Mode solo (hors ligne)')},6000);
     if(!window.claude||!claude.use){setStatus(false,'Mode solo (hors ligne)');return}
     const u=await claude.use('user').catch(()=>null);user=u;
     try{if(u&&u.id)me.uid=String(await u.id())}catch(e){}
@@ -1229,13 +1255,37 @@ const Game=(()=>{
     if(first)enterWorld(true);else{show('world');refresh();pubPresence();World.focusIsland(myKey(),.9)}
     toast('Île publiée ✨');
   }
-  $('#joinBtn').onclick=()=>{
-    const n=$('#nameIn').value.replace(/[<>]/g,'').trim().slice(0,14)||('Marin'+(Math.random()*900+100|0));
+  const authMsg=e=>({'auth/weak-password':'Mot de passe trop court (6 caractères minimum)','auth/operation-not-allowed':'Active « E-mail/Mot de passe » dans Firebase > Authentication','auth/network-request-failed':'Pas de connexion internet','auth/unauthorized-domain':'Domaine non autorisé dans Firebase (Authentication > Paramètres)','auth/too-many-requests':'Trop d\'essais, réessaie dans quelques minutes','bad-pass':'Mot de passe incorrect pour ce pseudo'}[e&&e.code]||('Connexion impossible : '+((e&&e.code)||(e&&e.message)||'erreur')));
+  function go(n){
     me.name=n;LS('arch.name',n);
     if(me.cfg){if(me.slot==null)me.slot=freeSlot();enterWorld(true)}
     else{const c=ISL.random('Île de '+n);Editor.open(c,{onBack:()=>show('intro'),onPublish:publish})}
+  }
+  $('#joinBtn').onclick=async()=>{
+    let n=$('#nameIn').value.replace(/[<>]/g,'').trim().slice(0,14);
+    if(window.ARCHIPEL_LOGIN){
+      const btn=$('#joinBtn');
+      if(!signedIn){
+        const pw=$('#pwIn').value;
+        if(ArchipelAuth.slug(n).length<2){setStatus(false,'Choisis un pseudo (2 lettres minimum)');return}
+        if(pw.length<6){setStatus(false,'Mot de passe : 6 caractères minimum');return}
+        btn.disabled=true;setStatus(false,'Connexion…');
+        try{n=await ArchipelAuth.login(n,pw);signedIn=true}catch(e){btn.disabled=false;setStatus(false,authMsg(e));return}
+      }else n=ArchipelAuth.pseudo()||n;
+      setStatus(true,'Chargement de ton île…');
+      await Promise.race([firstSnap,new Promise(r=>setTimeout(r,9000))]);
+      await new Promise(r=>setTimeout(r,150));
+      btn.disabled=false;go(n);return;
+    }
+    go(n||('Marin'+(Math.random()*900+100|0)));
   };
-  $('#nameIn').addEventListener('keydown',e=>{if(e.key==='Enter')$('#joinBtn').click()});
+  if(window.ARCHIPEL_LOGIN){
+    $('#pwIn').style.display='block';$('#logoutBtn').style.display='';
+    $('#logoutBtn').onclick=async()=>{try{await ArchipelAuth.logout()}catch(e){}location.reload()};
+    setStatus(false,'Connecte-toi (ou crée ton compte) pour jouer');
+    ArchipelAuth.restore().then(p=>{if(p){signedIn=true;$('#nameIn').value=p;$('#nameIn').readOnly=true;$('#pwIn').style.display='none';setStatus(true,'Connecté : '+p)}}).catch(()=>{});
+  }
+  for(const id of['#nameIn','#pwIn'])$(id).addEventListener('keydown',e=>{if(e.key==='Enter')$('#joinBtn').click()});
   $('#editBtn').onclick=()=>Editor.open(me.cfg,{onBack:()=>show('world'),onPublish:publish});
   $('#homeBtn').onclick=()=>{closeCard();const o=World.isl.get(myKey());if(o){World.focus(o.x,o.y+10,.85);const s=shore(myKey());sail(s[0],s[1])}};
 
@@ -1319,45 +1369,4 @@ const Game=(()=>{
 <div class="acts"><button class="btn pri sm" data-a="train">Entraîner un soldat</button>${cost({f:15,w:5})}</div></div>
 <div class="box2"><h4>Statut</h4>`;
     if(g.lvl<Game.WAR_LVL)h+=`<div class="muted">🛡️ Île protégée (niveaux 1 à 5) : personne ne peut t'attaquer. Les guerres s'ouvrent au niveau ${Game.WAR_LVL}. Tu peux déjà bâtir ta caserne (niv. 3) et t'entraîner.</div>`;
-    else h+=`<div class="muted">⚔️ Guerres ouvertes : tu peux attaquer des îles de niveau ${g.lvl-3} à ${g.lvl+3} (≥ ${Game.WAR_LVL}).</div>`;
-    if(g.shield>now)h+=`<div class="muted">🛡️ Bouclier de repos : encore ${ago(g.shield-now)}</div>`;
-    if(g.rt>now)h+=`<div class="muted">💤 Troupes au repos : ${ago(g.rt-now)}</div>`;
-    return h+'</div>';
-  }
-  function dip(){
-    const g=G(),now=Date.now();
-    if(!Net.hasDb())return'<div class="box2"><h4>Diplomatie</h4><div class="muted">La diplomatie demande d\'être connecté au serveur : ouvre le jeu depuis le lien partagé, connecté à ton compte.</div></div>';
-    let h='<div class="tip">Rencontre les autres joueurs : cadeaux, alliances, défis de 24 h et guerres.</div>';
-    const rq=Object.entries(g.reqs);
-    if(rq.length){h+='<div class="box2"><h4>Demandes</h4>';
-      for(const[u,q]of rq)h+=`<div class="bd"><div class="t"><b>${esc(q.n)}</b><span class="muted">${q.t==='ally'?'propose une alliance':'te lance un défi de 24 h'}</span></div><button class="btn pri sm" data-a="acc" data-u="${esc(u)}">Accepter</button><button class="btn sec sm" data-a="ref" data-u="${esc(u)}">Refuser</button></div>`;
-      h+='</div>'}
-    if(g.duel){const d=g.duel;h+=`<div class="box2"><h4>🏁 Défi contre ${esc(d.wn)}</h4><div class="muted">${d.mine==null?`Fin dans ${ago(d.until-now)} · score = production par habitant`:`Ton score : ${d.mine} · en attente de ${esc(d.wn)}…`}</div></div>`}
-    for(const u of g.ally){
-      const o=Net.others().find(x=>x.uid===u),i=Game.projInfo(u);
-      h+=`<div class="box2"><h4>🏛️ Projet commun · ${o?esc(o.cfg.n):'allié'} <span class="tag y">Palier ${i.tier}</span></h4>`+
-        (i.goal?`<div class="xp" style="width:100%;height:9px"><i style="width:${Math.min(100,(i.total-i.from)/(i.goal-i.from)*100)}%"></i></div><div class="muted" style="margin-top:6px">${fl(i.total)} / ${i.goal} ressources · toi ${fl(i.mine)} · eux ${fl(i.th)}</div><div class="acts">${['w','s','f'].map(r=>`<button class="btn sec" data-a="contrib" data-u="${esc(u)}" data-r="${r}">+25 ${R[r]}</button>`).join('')}</div>`:'<div class="muted">Projet terminé, bravo ! 🎉</div>')+'</div>';
-    }
-    const rows=Net.others().map(o=>({...o,lvl:o.g?o.g.lvl:1,pres:o.g?o.g.pres:0}));
-    rows.push({me:true,name:'toi',cfg:{n:'Ton île'},lvl:g.lvl,pres:g.pres,g});
-    rows.sort((a,b)=>b.pres-a.pres||b.lvl-a.lvl);
-    h+='<div class="box2"><h4>Classement &amp; îles</h4>';
-    rows.forEach((o,i)=>{
-      h+=`<div class="bd"><div class="t"><b>#${i+1} ${esc(o.cfg.n)} <span class="tag">Niv ${o.lvl}</span>${!o.me&&g.ally.includes(o.uid)?'<span class="tag">Allié</span>':''}${o.lvl<Game.WAR_LVL?'<span class="tag y">🛡️</span>':''}</b><span class="muted">${o.me?'C\'est toi':'par '+esc(o.name)} · ⭐ ${o.pres}</span>`;
-      if(!o.me){const w=Game.warCheck(o.uid,o.g),al=g.ally.includes(o.uid);
-        h+=`<div class="acts">${['w','s','f'].map(r=>`<button class="btn sec" data-a="gift" data-u="${esc(o.uid)}" data-r="${r}">🎁 ${R[r]}</button>`).join('')}
-<button class="btn sec" data-a="${al?'abreak':'areq'}" data-u="${esc(o.uid)}">${al?'💔 Rompre':'🤝 Alliance'}</button>
-<button class="btn sec" data-a="duel" data-u="${esc(o.uid)}">🏁 Défi 24 h</button>
-<button class="btn ${w.ok?'pri':'sec'}" data-a="war" data-u="${esc(o.uid)}" style="${w.ok?'':'opacity:.55'}">${armed===o.uid?'Confirmer ⚔️ ?':'⚔️ Guerre'}</button></div>`}
-      h+='</div></div>'});
-    if(rows.length===1)h+='<div class="muted">Aucune autre île pour l\'instant. Invite des amis !</div>';
-    h+='</div><div class="box2"><h4>Journal</h4>';
-    h+=g.log.length?g.log.map(l=>`<div class="logl">${esc(l.m)}</div>`).join(''):'<div class="muted">Rien pour l\'instant.</div>';
-    return h+'</div>';
-  }
-  function render(){
-    if(!open)return;const st=$('#dbody').scrollTop;
-    $('#dbody').innerHTML={pop,craft,army,dip}[tab]();$('#dbody').scrollTop=st;
-  }
-  function openDr(t){tab=t;open=true;$('#dr').classList.add('on');$('#world').classList.add('dropen');
-    for(const b of $('#dtabs'
+    else h+=`<div class="muted">⚔️ Guerres ouvertes : tu peux attaquer des îles de niveau ${g.lvl-3} à ${g.lvl+3} (≥ ${Game.WAR_LV
