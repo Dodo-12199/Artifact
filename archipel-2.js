@@ -18,13 +18,58 @@ const Game=(()=>{
   };
   const DECOR={palm:1,oak:1,pine:1,rocks:1,flowers:1,flag:1,cherry:2,cactus:2,fire:2,boat:2,tent:3,pond:3};
   const WAR_LVL=6,H=3600e3;
+
+  /* ---- citoyens : prénoms, préférences & humeur (%) ---- */
+  const NAMES=['Barnabé','Choupette','Marius','Léa','Zac','Pépito','Nina','Gabin','Moka','Jules','Iris','Néo','Lulu','Téo','Romy'];
+  const LIKES={
+    flowers:{l:'Fleurs 🌸',t:'Aime les fleurs'},
+    palm:{l:'Palmiers 🌴',t:'Aime les palmiers'},
+    lighthouse:{l:'Phare 🏮',t:'Aime les phares'},
+    food:{l:'Festins 🍖',t:'Aime les réserves pleines'},
+    sea:{l:'Océan 🌊',t:'Aime la brise marine'}
+  };
+  const HATES={
+    barracks:{l:'Casernes ⚔️',t:'N\'aime pas les casernes'},
+    war:{l:'Guerre 🛡️',t:'Stresse après les raids'},
+    no_food:{l:'Disette 🍽️',t:'Stresse sans nourriture'},
+    mine:{l:'Carrière 🪨',t:'N\'aime pas creuser la pierre'}
+  };
+
   const hooks={theirCont:()=>0,cfg:()=>({it:[],bi:'tropical'}),addItem:()=>false,event:()=>{},toast:()=>{},changed:()=>{}};
   const need=l=>Math.round(T.curveK*Math.pow(l,T.curveP));
   const num=(v,d,a=0,b=1e9)=>{v=+v;return isFinite(v)?Math.min(b,Math.max(a,v)):d};
   let g=fresh();
-  function fresh(){return{v:1,lvl:1,xp:0,res:{w:T.start.w,s:T.start.s,f:T.start.f},job:{w:1,s:1,f:1},pop:3,sol:0,pres:0,t:Date.now(),prod:0,shield:0,rt:0,ally:[],reqs:{},duel:null,seen:[],log:[],q:0,gifts:0,dl:0,st:0,evT:0,buff:null,offer:null,dw:0,ww:0,pt:0,pj:{},cont:{}}}
+  function fresh(){return{v:1,lvl:1,xp:0,res:{w:T.start.w,s:T.start.s,f:T.start.f},job:{w:1,s:1,f:1},pop:3,sol:0,pres:0,t:Date.now(),prod:0,shield:0,rt:0,ally:[],reqs:{},duel:null,seen:[],log:[],q:0,gifts:0,dl:0,st:0,evT:0,buff:null,offer:null,dw:0,ww:0,pt:0,pj:{},cont:{},vils:[]}}
+
+  function makeVil(seedIdx=0,existingList=[]){
+    const lk=Object.keys(LIKES),hk=Object.keys(HATES);
+    const base=Math.floor(Math.random()*9999)+seedIdx*37;
+    let n=NAMES[base%NAMES.length];
+    if(existingList.some(v=>v.n===n)&&existingList.length<NAMES.length){
+      n=NAMES.find(x=>!existingList.some(v=>v.n===x))||n;
+    }
+    return{
+      id:'v'+Math.random().toString(36).slice(2,7),
+      n,
+      mood:65,
+      like:lk[Math.abs(base)%lk.length],
+      hate:hk[Math.abs(base>>2)%hk.length],
+      say:'Prêt(e) pour la journée !'
+    };
+  }
+  function fitVils(list,targetPop,seedOffset=0){
+    const arr=Array.isArray(list)?list.slice(0,60):[];
+    while(arr.length<targetPop)arr.push(makeVil(seedOffset+arr.length,arr));
+    if(arr.length>targetPop)arr.length=targetPop;
+    return arr;
+  }
+  function syncVils(){
+    g.vils=fitVils(g.vils,g.pop,0);
+  }
+
   function clean(o){
-    if(!o||typeof o!=='object')return fresh();const d=fresh();
+    const d=fresh();
+    if(!o||typeof o!=='object'){d.vils=fitVils([],d.pop);return d}
     d.lvl=num(o.lvl,1,1,99);d.xp=num(o.xp,0);d.pop=num(o.pop,3,1,60)|0;d.sol=Math.min(d.pop-1,num(o.sol,0,0,60)|0);d.pres=num(o.pres,0)|0;
     d.t=num(o.t,Date.now(),1,Date.now()+1e4);d.prod=num(o.prod,0);d.shield=num(o.shield,0);d.rt=num(o.rt,0);
     for(const r of'wsf'){d.res[r]=num(o.res&&o.res[r],d.res[r]);d.job[r]=num(o.job&&o.job[r],1,0,60)|0}
@@ -39,16 +84,61 @@ const Game=(()=>{
     d.q=num(o.q,0,0,99)|0;d.gifts=num(o.gifts,0,0,1e6)|0;
     d.seen=Array.isArray(o.seen)?o.seen.map(String).slice(0,40):[];
     d.log=Array.isArray(o.log)?o.log.slice(0,12).map(l=>({t:num(l.t,0),m:String(l.m||'').slice(0,120)})):[];
+    const lk=Object.keys(LIKES),hk=Object.keys(HATES);
+    const rawVils=Array.isArray(o.vils)?o.vils.slice(0,60).map((v,i)=>({
+      id:String(v&&v.id||('v'+i)),
+      n:String(v&&v.n||NAMES[i%NAMES.length]).slice(0,14),
+      mood:num(v&&v.mood,65,0,100),
+      like:LIKES[v&&v.like]?v.like:lk[i%lk.length],
+      hate:HATES[v&&v.hate]?v.hate:hk[i%hk.length],
+      say:String(v&&v.say||'Journée tranquille.').slice(0,60)
+    })):[];
+    d.vils=fitVils(rawVils,d.pop);
     return d;
   }
+
+  function evalVil(v,idx,now=Date.now()){
+    const cfg=hooks.cfg()||{};
+    const c=t=>(cfg.it||[]).filter(i=>i.t===t).length;
+    let target=60,reason='';
+    if(v.like==='flowers'&&c('flowers')>=2){target+=14;reason='admirer les fleurs'}
+    else if(v.like==='palm'&&c('palm')>=2){target+=14;reason='profiter des palmiers'}
+    else if(v.like==='lighthouse'&&c('lighthouse')>=1){target+=16;reason='regarder le phare'}
+    else if(v.like==='food'&&g.res.f>=40){target+=12;reason='avoir de bonnes réserves'}
+    else if(v.like==='sea'&&(cfg.bi==='tropical'||cfg.bi==='sakura'||c('dock')||c('boat'))){target+=10;reason='sentir la brise'}
+
+    if(v.hate==='barracks'&&c('barracks')>=1){target-=15;reason='les casernes sont proches'}
+    if(v.hate==='war'&&g.shield>now){target-=20;reason='la récente attaque'}
+    if(v.hate==='no_food'&&g.res.f<10){target-=22;reason='le manque de nourriture'}
+    if(v.hate==='mine'&&idx===1&&g.job.s>0){target-=12;reason='la carrière est dure'}
+
+    target=Math.max(5,Math.min(100,target));
+    v.mood+=(target-v.mood)*0.25;
+    v.mood=Math.round(Math.max(0,Math.min(100,v.mood)));
+    v.say=v.mood>=75?'Tout va super bien ici !':v.mood<=30?'J\'ai besoin d\'un peu plus de bonheur…':(reason?`Penser à ${reason}`:'Journée tranquille.');
+  }
+  function avgMood(){
+    syncVils();
+    if(!g.vils.length)return 65;
+    return Math.round(g.vils.reduce((a,v)=>a+(v.mood==null?65:v.mood),0)/g.vils.length);
+  }
+  function moodFactor(){
+    const m=avgMood();
+    if(m<30)return 0.65;
+    if(m>=70)return 1.15;
+    return 1;
+  }
+
   /* version publique (lue sur les autres îles) */
-  const pub=o=>{const c=clean(o);return{lvl:c.lvl,pres:c.pres,sol:c.sol,res:c.res,shield:c.shield,ally:c.ally,pop:c.pop,prod:c.prod}};
+  const pub=o=>{const c=clean(o);const m=c.vils&&c.vils.length?Math.round(c.vils.reduce((a,v)=>a+(v.mood==null?65:v.mood),0)/c.vils.length):65;return{lvl:c.lvl,pres:c.pres,sol:c.sol,res:c.res,shield:c.shield,ally:c.ally,pop:c.pop,prod:c.prod,mood:m}};
   const cnt=t=>(hooks.cfg().it||[]).filter(i=>i.t===t).length;
   const maxPop=()=>3+2*cnt('house'),capSol=()=>4*cnt('barracks'),ships=()=>cnt('warship'),cap=()=>150+40*g.lvl,workers=()=>g.pop-g.sol;
   const idle=()=>workers()-g.job.w-g.job.s-g.job.f;
   const mult=r=>{
     let m=1+(r==='f'?.3*cnt('windmill'):.25*cnt('dock'))+.05*g.ally.length+.1*cnt('market')+(BIO[hooks.cfg().bi]===r?T.biome:0);
-    if(g.buff&&Date.now()<g.buff.until)m*=g.buff.m;return m;
+    if(g.buff&&Date.now()<g.buff.until)m*=g.buff.m;
+    m*=moodFactor();
+    return m;
   };
   const rate=r=>g.job[r]*BASE[r]*mult(r)/60;
   const defOf=(sol,cfg)=>{const c=t=>(cfg.it||[]).filter(i=>i.t===t).length;return 10+sol*3+c('lighthouse')*8+c('watchtower')*12};
@@ -93,15 +183,17 @@ const Game=(()=>{
     g.xp+=n*(1+.2*cnt('monument'));
     while(g.xp>=need(g.lvl)){
       g.xp-=need(g.lvl);g.lvl++;
-      let extra='';if(g.pop<maxPop()){g.pop++;extra=' Un nouvel habitant arrive !'}
+      let extra='';if(g.pop<maxPop()){g.pop++;syncVils();extra=' Un nouvel habitant arrive !'}
       const m=`Niveau ${g.lvl} !${unlockText(g.lvl)}${extra}`;log(m);hooks.toast('🎉 '+m);
       if(g.lvl===WAR_LVL)hooks.toast('⚔️ Les guerres sont ouvertes !');
     }
   }
   function tick(now=Date.now()){
+    syncVils();
     let dt=(now-g.t)/1e3;g.t=now;if(!(dt>0))return 0;dt=Math.min(dt,12*3600);
     let prod=0;
     for(const r of'wsf'){const a=Math.min(rate(r)*dt,Math.max(0,cap()-g.res[r]));g.res[r]+=a;prod+=a}
+    g.vils.forEach((v,idx)=>evalVil(v,idx,now));
     g.prod+=prod;gainXp(prod*T.xp);duelCheck(now);projCheck();checkQuest();return prod;
   }
 
@@ -109,7 +201,8 @@ const Game=(()=>{
   function recruit(){
     if(g.pop>=maxPop())return no('Construis une maison pour accueillir plus d\'habitants');
     if(g.res.f<20)return no('Il faut 20 🍖');
-    g.res.f-=20;g.pop++;const r=Object.keys(g.job).sort((a,b)=>g.job[a]-g.job[b])[0];g.job[r]++;gainXp(10);done();return ok('Un nouvel habitant a rejoint ton île');
+    g.res.f-=20;g.pop++;syncVils();
+    const r=Object.keys(g.job).sort((a,b)=>g.job[a]-g.job[b])[0];g.job[r]++;gainXp(10);done();return ok('Un nouvel habitant a rejoint ton île');
   }
   function setJob(r,d){
     if(d>0&&idle()<=0)return no('Aucun habitant libre');
@@ -277,10 +370,10 @@ const Game=(()=>{
     done();
   }
 
-  return{T,BIO,PT,defOf,day,dailyReady,claimDaily,roll,acceptOffer,refuseOffer,projInfo,contribute,hooks,need,clean,pub,fresh,tick,rate,mult,cap,maxPop,capSol,ships,atk,def,workers,idle,cnt,BUILD,DECOR,R,RN,JOBS,BASE,WAR_LVL,unlocked,
+  return{T,BIO,PT,LIKES,HATES,avgMood,moodFactor,defOf,day,dailyReady,claimDaily,roll,acceptOffer,refuseOffer,projInfo,contribute,hooks,need,clean,pub,fresh,tick,rate,mult,cap,maxPop,capSol,ships,atk,def,workers,idle,cnt,BUILD,DECOR,R,RN,JOBS,BASE,WAR_LVL,unlocked,
     recruit,setJob,build,buildCheck,train,gift,allyReq,allyAccept,refuse,allyBreak,duelReq,duelAccept,war,warCheck,handleEvent,
     quest:()=>QUESTS[g.q]||null,checkQuest,
-    get g(){return g},load(o){g=clean(o);fix();return g},export(){const o=JSON.parse(JSON.stringify(g));for(const r of'wsf')o.res[r]=Math.round(o.res[r]*10)/10;o.xp=Math.round(o.xp*10)/10;o.prod=Math.round(o.prod);return o}};
+    get g(){return g},load(o){g=clean(o);fix();syncVils();return g},export(){const o=JSON.parse(JSON.stringify(g));for(const r of'wsf')o.res[r]=Math.round(o.res[r]*10)/10;o.xp=Math.round(o.xp*10)/10;o.prod=Math.round(o.prod);return o}};
 })();
 
 /* ===== Archipel – connexion, base de données, présence, flux de jeu ===== */
@@ -685,8 +778,16 @@ const Chat=(()=>{
 <div class="muted" style="margin-top:6px">Construis des maisons pour augmenter la place disponible.</div></div>
 <div class="box2"><h4>Métiers</h4>`;
     for(const r of'wsf')h+=`<div class="jr"><span>${R[r]} ${Game.JOBS[r]}</span><span class="rt">+${(Game.rate(r)*60).toFixed(1)}/min</span><button class="sq" data-a="job" data-r="${r}" data-d="-1">−</button><span class="n">${g.job[r]}</span><button class="sq" data-a="job" data-r="${r}" data-d="1">+</button></div>`;
-    h+=`<div class="muted" style="margin-top:6px">Spécialité du biome ${ISL.BIOMES[bi].n} : +${Math.round(Game.T.biome*100)} % ${R[bs]}</div>`;
-    return h+`</div><div class="box2"><h4>Progression <span class="tag y">Niveau ${g.lvl}</span></h4><div class="xp" style="width:100%;height:9px"><i style="width:${Math.min(100,g.xp/Game.need(g.lvl)*100)}%"></i></div>
+    h+=`<div class="muted" style="margin-top:6px">Spécialité du biome ${ISL.BIOMES[bi].n} : +${Math.round(Game.T.biome*100)} % ${R[bs]}</div></div>`;
+
+    const am=Game.avgMood(),mIcon=am>=70?'😄':am<30?'😡':'🙂',mf=Game.moodFactor();
+    h+=`<div class="box2"><h4>Humeur des citoyens <span class="tag ${am<30?'r':am>=70?'':'y'}">${mIcon} ${am}%</span> <span class="tag">×${mf.toFixed(2)}</span></h4>`;
+    h+=(g.vils||[]).map(v=>{
+      const ic=v.mood>=70?'😄':v.mood<30?'😡':'🙂';
+      return`<div class="logl"><b>${esc(v.n)}</b> ${ic} <b>${v.mood}%</b> · <span class="muted">${Game.LIKES[v.like].l} · ${Game.HATES[v.hate].l}</span><div class="muted">${esc(v.say||'')}</div></div>`;
+    }).join('')+`</div>`;
+
+    return h+`<div class="box2"><h4>Progression <span class="tag y">Niveau ${g.lvl}</span></h4><div class="xp" style="width:100%;height:9px"><i style="width:${Math.min(100,g.xp/Game.need(g.lvl)*100)}%"></i></div>
 <div class="muted" style="margin-top:6px">${fl(g.xp)} / ${Game.need(g.lvl)} XP · tu en gagnes en produisant, construisant et en relevant des défis.<br>🎁 Bonus du jour : série ${g.st}/7</div></div>`;
   }
   function craft(){
@@ -724,12 +825,12 @@ const Chat=(()=>{
       h+=`<div class="box2"><h4>🏛️ Projet commun · ${o?esc(o.cfg.n):'allié'} <span class="tag y">Palier ${i.tier}</span></h4>`+
         (i.goal?`<div class="xp" style="width:100%;height:9px"><i style="width:${Math.min(100,(i.total-i.from)/(i.goal-i.from)*100)}%"></i></div><div class="muted" style="margin-top:6px">${fl(i.total)} / ${i.goal} ressources · toi ${fl(i.mine)} · eux ${fl(i.th)}</div><div class="acts">${['w','s','f'].map(r=>`<button class="btn sec" data-a="contrib" data-u="${esc(u)}" data-r="${r}">+25 ${R[r]}</button>`).join('')}</div>`:'<div class="muted">Projet terminé, bravo ! 🎉</div>')+'</div>';
     }
-    const rows=Net.others().map(o=>({...o,lvl:o.g?o.g.lvl:1,pres:o.g?o.g.pres:0}));
-    rows.push({me:true,name:'toi',cfg:{n:'Ton île'},lvl:g.lvl,pres:g.pres,g});
+    const rows=Net.others().map(o=>({...o,lvl:o.g?o.g.lvl:1,pres:o.g?o.g.pres:0,mood:o.g&&o.g.mood!=null?o.g.mood:65}));
+    rows.push({me:true,name:'toi',cfg:{n:'Ton île'},lvl:g.lvl,pres:g.pres,mood:Game.avgMood(),g});
     rows.sort((a,b)=>b.pres-a.pres||b.lvl-a.lvl);
     h+='<div class="box2"><h4>Classement &amp; îles</h4>';
     rows.forEach((o,i)=>{
-      h+=`<div class="bd"><div class="t"><b>#${i+1} ${esc(o.cfg.n)} ${o.me?Chat.badge(Net.me.uid):Chat.badge(o.uid)}<span class="tag">Niv ${o.lvl}</span>${!o.me&&g.ally.includes(o.uid)?'<span class="tag">Allié</span>':''}${o.lvl<Game.WAR_LVL?'<span class="tag y">🛡️</span>':''}</b><span class="muted">${o.me?'C\'est toi':'par '+esc(o.name)} · ⭐ ${o.pres}</span>`;
+      h+=`<div class="bd"><div class="t"><b>#${i+1} ${esc(o.cfg.n)} ${o.me?Chat.badge(Net.me.uid):Chat.badge(o.uid)}<span class="tag">Niv ${o.lvl}</span><span class="tag y">😊 ${o.mood}%</span>${!o.me&&g.ally.includes(o.uid)?'<span class="tag">Allié</span>':''}${o.lvl<Game.WAR_LVL?'<span class="tag y">🛡️</span>':''}</b><span class="muted">${o.me?'C\'est toi':'par '+esc(o.name)} · ⭐ ${o.pres}</span>`;
       if(!o.me){const w=Game.warCheck(o.uid,o.g),al=g.ally.includes(o.uid);
         h+=`<div class="acts">${['w','s','f'].map(r=>`<button class="btn sec" data-a="gift" data-u="${esc(o.uid)}" data-r="${r}">🎁 ${R[r]}</button>`).join('')}
 <button class="btn sec" data-a="${al?'abreak':'areq'}" data-u="${esc(o.uid)}">${al?'💔 Rompre':'🤝 Alliance'}</button>
@@ -771,11 +872,11 @@ const Chat=(()=>{
         return}
       case'train':res=Game.train();break;
       case'offerOk':res=Game.acceptOffer();break;
-      case'offerNo':Game.refuseOffer();break;
+      case'offerNo':res=Game.refuseOffer();break;
       case'contrib':res=Game.contribute(d.u,d.r);break;
       case'gift':res=Game.gift(d.u,d.r);break;
       case'areq':res=Game.allyReq(d.u);break;
-      case'abreak':Game.allyBreak(d.u);res={msg:'Alliance rompue'};break;
+      case'abreak':res=Game.allyBreak(d.u);res={msg:'Alliance rompue'};break;
       case'acc':{const q=G().reqs[d.u];res=q&&q.t==='duel'?Game.duelAccept(d.u):Game.allyAccept(d.u);break}
       case'ref':Game.refuse(d.u);break;
       case'duel':res=Game.duelReq(d.u);break;
