@@ -312,14 +312,18 @@ const World=(()=>{
     return[(c1[0]*(k-t)+c2[0]*t)*D+jx,(c1[1]*(k-t)+c2[1]*t)*D*.86+jy];
   }
 
-  /* ---- habitants qui se promènent ---- */
+  /* ---- habitants qui se promènent + bulle d'humeur ---- */
   const VC={w:['#a0693d','#7a4e2d'],s:['#8a96a3','#f2c14e'],f:['#3a8fd1','#2a6fa8'],sol:['#d94a4a','#9aa5b1'],i:['#f2a65a',null]};
-  const vilSvg=k=>{const c=VC[k]||VC.i;return`<g class="vi"><ellipse rx="4.6" ry="1.6" fill="#000" opacity=".2"/><g class="vb"><rect x="-3" y="-10" width="6" height="8" rx="2.6" fill="${c[0]}"/><circle cy="-12.6" r="3.2" fill="#f6d2a8"/>${c[1]?`<path d="M-3.5-13.2a3.5 3.5 0 0 1 7 0z" fill="${c[1]}"/>`:''}</g></g>`};
+  const moodFace=m=>m>=70?'😄':m<30?'😡':'🙂';
+  const vilSvg=(k,mood=65)=>{
+    const c=VC[k]||VC.i;
+    return`<g class="vi" pointer-events="auto" style="cursor:pointer"><ellipse rx="4.6" ry="1.6" fill="#000" opacity=".2"/><g class="vb"><g class="vflip"><rect x="-3" y="-10" width="6" height="8" rx="2.6" fill="${c[0]}"/><circle cy="-12.6" r="3.2" fill="#f6d2a8"/>${c[1]?`<path d="M-3.5-13.2a3.5 3.5 0 0 1 7 0z" fill="${c[1]}"/>`:''}</g><text class="vm" y="-18" text-anchor="middle" font-size="7.5" dominant-baseline="central">${moodFace(mood)}</text></g></g>`;
+  };
   function mountVil(o){
     const old=o.g.querySelector('.vl');if(old)old.remove();
-    const g=document.createElementNS(NS,'g');g.setAttribute('class','vl');g.setAttribute('pointer-events','none');
-    g.innerHTML=o.vil.map(v=>vilSvg(v.k)).join('');
-    o.vil.forEach((v,i)=>{v.el=g.children[i];v.vb=v.el.querySelector('.vb')});
+    const g=document.createElementNS(NS,'g');g.setAttribute('class','vl');
+    g.innerHTML=o.vil.map(v=>vilSvg(v.k,v.mood)).join('');
+    o.vil.forEach((v,i)=>{v.el=g.children[i];v.el.dataset.vi=i;v.vb=v.el.querySelector('.vb');v.vflip=v.el.querySelector('.vflip');v.vm=v.el.querySelector('.vm')});
     o.g.insertBefore(g,o.g.querySelector('.lab'));
   }
   function syncVil(o,d){
@@ -327,12 +331,37 @@ const World=(()=>{
     for(let i=0;i<(d.sol||0);i++)k.push('sol');
     if(d.job)for(const r of'wsf')for(let i=0;i<(d.job[r]||0);i++)k.push(r);
     while(k.length<pop)k.push('i');k.length=pop;
-    const sig=k.join('');if(o.vsig===sig)return;o.vsig=sig;
-    o.vil=o.vil||[];
-    while(o.vil.length>k.length)o.vil.pop();
-    while(o.vil.length<k.length){const[x,y]=ISL.randomPoint(o.cfg);o.vil.push({x,y,tx:null,ty:0,w:Math.random()*2.5})}
-    k.forEach((kk,i)=>o.vil[i].k=kk);
-    mountVil(o);
+    const vList=Array.isArray(d.vils)?d.vils:null;
+    const moods=k.map((_,i)=>vList&&vList[i]&&vList[i].mood!=null?vList[i].mood:65);
+    const sig=k.join('')+'|'+moods.join(',');
+    if(o.vsig!==sig){
+      const kSig=k.join('');
+      if(o.kSig!==kSig){
+        o.kSig=kSig;
+        o.vil=o.vil||[];
+        while(o.vil.length>k.length)o.vil.pop();
+        while(o.vil.length<k.length){const[x,y]=ISL.randomPoint(o.cfg);o.vil.push({x,y,tx:null,ty:0,w:Math.random()*2.5})}
+        k.forEach((kk,i)=>o.vil[i].k=kk);
+        mountVil(o);
+      }
+      o.vsig=sig;
+      o.vil.forEach((v,i)=>{
+        v.mood=moods[i];
+        v.name=vList&&vList[i]&&vList[i].n?vList[i].n:null;
+        v.say=vList&&vList[i]&&vList[i].say?vList[i].say:null;
+        if(v.vm)v.vm.textContent=moodFace(v.mood);
+      });
+    }
+  }
+  function hitVil(wx,wy){
+    for(const[u,o]of isl){
+      if(!o.me||!o.vil)continue;
+      for(let i=0;i<o.vil.length;i++){
+        const v=o.vil[i],vx=o.x+v.x,vy=o.y+v.y-10;
+        if(Math.hypot(wx-vx,wy-vy)<16)return{uid:u,o,v,idx:i};
+      }
+    }
+    return null;
   }
 
   /* ---- îles ---- */
@@ -342,7 +371,7 @@ const World=(()=>{
       seen.add(d.uid);const key=JSON.stringify(d.cfg)+'|'+d.slot+'|'+d.owner+'|'+d.lvl;let o=isl.get(d.uid);
       if(!o){o={g:document.createElementNS(NS,'g'),key:''};o.g.classList.add('wi');o.g.dataset.uid=d.uid;$('#isl').appendChild(o.g);isl.set(d.uid,o);o.fresh=true}
       if(o.key!==key){
-        o.key=key;o.cfg=d.cfg;o.slot=d.slot;[o.x,o.y]=slotPos(d.slot);o.owner=d.owner;o.me=d.me;o.rad=d.cfg.sz*1.3;o.vsig=null;o.vn=null;if(o.vil)for(const v of o.vil){[v.x,v.y]=ISL.clampIn(d.cfg,v.x,v.y);v.tx=null}
+        o.key=key;o.cfg=d.cfg;o.slot=d.slot;[o.x,o.y]=slotPos(d.slot);o.owner=d.owner;o.me=d.me;o.rad=d.cfg.sz*1.3;o.vsig=null;o.kSig=null;o.vn=null;if(o.vil)for(const v of o.vil){[v.x,v.y]=ISL.clampIn(d.cfg,v.x,v.y);v.tx=null}
         o.g.setAttribute('transform',`translate(${o.x.toFixed(1)} ${o.y.toFixed(1)})`);
         o.g.innerHTML=`<g class="body">${ISL.render(d.cfg,{noRipple:false})}</g><g class="lab" transform="translate(0 ${o.rad+30})" pointer-events="none"><text class="nm" text-anchor="middle" font-weight="900" font-size="22" fill="#fff" stroke="rgba(8,50,80,.55)" stroke-width="5" paint-order="stroke" stroke-linejoin="round"></text><text class="vs" y="42" text-anchor="middle" font-weight="800" font-size="14" fill="#fff" stroke="rgba(8,50,80,.5)" stroke-width="4" paint-order="stroke"></text><text class="ow" y="20" text-anchor="middle" font-weight="800" font-size="14" fill="#fff" opacity=".85" stroke="rgba(8,50,80,.5)" stroke-width="4" paint-order="stroke"></text><circle class="on" cx="0" cy="-34" r="0" fill="#2fbf8a" stroke="#fff" stroke-width="2.5" display="none"/></g>`;
         o.g.querySelector('.nm').textContent=d.cfg.n;o.g.querySelector('.ow').textContent=(d.me?'toi · ':'par ')+(d.owner||'?').slice(0,14)+(d.lvl?' · Niv '+d.lvl:'');
@@ -419,8 +448,16 @@ const World=(()=>{
     ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=0;
     if(!ptrs.size){drag=false;svg.style.cursor='grab';
       if(down&&down.moved<9&&performance.now()-down.t<400){
-        const[x,y]=toWorld(e.clientX,e.clientY),u=hitIsland(x,y);
-        if(u){sel=u;cb.island&&cb.island(u)}else{sel=null;cb.sea&&cb.sea(x,y)}}
+        const[x,y]=toWorld(e.clientX,e.clientY),hv=hitVil(x,y);
+        if(hv){
+          const m=hv.v.mood==null?65:hv.v.mood,nm=hv.v.name||`Habitant #${hv.idx+1}`;
+          fx(m<30?'💢':'❤️',hv.o.x+hv.v.x,hv.o.y+hv.v.y-22);
+          toast(`${moodFace(m)} ${nm} (${m}%) : « ${hv.v.say||'Journée tranquille.'} »`);
+        }else{
+          const u=hitIsland(x,y);
+          if(u){sel=u;cb.island&&cb.island(u)}else{sel=null;cb.sea&&cb.sea(x,y)}
+        }
+      }
       down=null}
   };
   svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',up);
@@ -447,7 +484,8 @@ const World=(()=>{
         else{const dx=v.tx==null?0:v.tx-v.x,dy=v.tx==null?0:v.ty-v.y,d=Math.hypot(dx,dy);
           if(v.tx==null||d<2){v.w=1+Math.random()*3.5;const p=ISL.randomPoint(o.cfg);v.tx=p[0];v.ty=p[1];v.mv=false}
           else{const st=Math.min(d,17*dt);v.x+=dx/d*st;v.y+=dy/d*st;v.mv=true;v.dir=dx>0?1:-1}}
-        v.el.setAttribute('transform',`translate(${v.x.toFixed(1)} ${v.y.toFixed(1)}) scale(${(v.dir||1)*1.15} 1.15)`);
+        v.el.setAttribute('transform',`translate(${v.x.toFixed(1)} ${v.y.toFixed(1)}) scale(1.15)`);
+        if(v.vflip)v.vflip.setAttribute('transform',`scale(${v.dir||1} 1)`);
         v.vb.setAttribute('transform',`translate(0 ${v.mv?(-Math.abs(Math.sin(now/95+v.x))*1.8).toFixed(1):0})`);
       }
     }
