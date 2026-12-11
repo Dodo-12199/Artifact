@@ -1369,4 +1369,118 @@ const Game=(()=>{
 <div class="acts"><button class="btn pri sm" data-a="train">Entraîner un soldat</button>${cost({f:15,w:5})}</div></div>
 <div class="box2"><h4>Statut</h4>`;
     if(g.lvl<Game.WAR_LVL)h+=`<div class="muted">🛡️ Île protégée (niveaux 1 à 5) : personne ne peut t'attaquer. Les guerres s'ouvrent au niveau ${Game.WAR_LVL}. Tu peux déjà bâtir ta caserne (niv. 3) et t'entraîner.</div>`;
-    else h+=`<div class="muted">⚔️ Guerres ouvertes : tu peux attaquer des îles de niveau ${g.lvl-3} à ${g.lvl+3} (≥ ${Game.WAR_LV
+    else h+=`<div class="muted">⚔️ Guerres ouvertes : tu peux attaquer des îles de niveau ${g.lvl-3} à ${g.lvl+3} (≥ ${Game.WAR_LVL}).</div>`;
+    if(g.shield>now)h+=`<div class="muted">🛡️ Bouclier de repos : encore ${ago(g.shield-now)}</div>`;
+    if(g.rt>now)h+=`<div class="muted">💤 Troupes au repos : ${ago(g.rt-now)}</div>`;
+    return h+'</div>';
+  }
+  function dip(){
+    const g=G(),now=Date.now();
+    if(!Net.hasDb())return'<div class="box2"><h4>Diplomatie</h4><div class="muted">La diplomatie demande d\'être connecté au serveur : ouvre le jeu depuis le lien partagé, connecté à ton compte.</div></div>';
+    let h='<div class="tip">Rencontre les autres joueurs : cadeaux, alliances, défis de 24 h et guerres.</div>';
+    const rq=Object.entries(g.reqs);
+    if(rq.length){h+='<div class="box2"><h4>Demandes</h4>';
+      for(const[u,q]of rq)h+=`<div class="bd"><div class="t"><b>${esc(q.n)}</b><span class="muted">${q.t==='ally'?'propose une alliance':'te lance un défi de 24 h'}</span></div><button class="btn pri sm" data-a="acc" data-u="${esc(u)}">Accepter</button><button class="btn sec sm" data-a="ref" data-u="${esc(u)}">Refuser</button></div>`;
+      h+='</div>'}
+    if(g.duel){const d=g.duel;h+=`<div class="box2"><h4>🏁 Défi contre ${esc(d.wn)}</h4><div class="muted">${d.mine==null?`Fin dans ${ago(d.until-now)} · score = production par habitant`:`Ton score : ${d.mine} · en attente de ${esc(d.wn)}…`}</div></div>`}
+    for(const u of g.ally){
+      const o=Net.others().find(x=>x.uid===u),i=Game.projInfo(u);
+      h+=`<div class="box2"><h4>🏛️ Projet commun · ${o?esc(o.cfg.n):'allié'} <span class="tag y">Palier ${i.tier}</span></h4>`+
+        (i.goal?`<div class="xp" style="width:100%;height:9px"><i style="width:${Math.min(100,(i.total-i.from)/(i.goal-i.from)*100)}%"></i></div><div class="muted" style="margin-top:6px">${fl(i.total)} / ${i.goal} ressources · toi ${fl(i.mine)} · eux ${fl(i.th)}</div><div class="acts">${['w','s','f'].map(r=>`<button class="btn sec" data-a="contrib" data-u="${esc(u)}" data-r="${r}">+25 ${R[r]}</button>`).join('')}</div>`:'<div class="muted">Projet terminé, bravo ! 🎉</div>')+'</div>';
+    }
+    const rows=Net.others().map(o=>({...o,lvl:o.g?o.g.lvl:1,pres:o.g?o.g.pres:0}));
+    rows.push({me:true,name:'toi',cfg:{n:'Ton île'},lvl:g.lvl,pres:g.pres,g});
+    rows.sort((a,b)=>b.pres-a.pres||b.lvl-a.lvl);
+    h+='<div class="box2"><h4>Classement &amp; îles</h4>';
+    rows.forEach((o,i)=>{
+      h+=`<div class="bd"><div class="t"><b>#${i+1} ${esc(o.cfg.n)} <span class="tag">Niv ${o.lvl}</span>${!o.me&&g.ally.includes(o.uid)?'<span class="tag">Allié</span>':''}${o.lvl<Game.WAR_LVL?'<span class="tag y">🛡️</span>':''}</b><span class="muted">${o.me?'C\'est toi':'par '+esc(o.name)} · ⭐ ${o.pres}</span>`;
+      if(!o.me){const w=Game.warCheck(o.uid,o.g),al=g.ally.includes(o.uid);
+        h+=`<div class="acts">${['w','s','f'].map(r=>`<button class="btn sec" data-a="gift" data-u="${esc(o.uid)}" data-r="${r}">🎁 ${R[r]}</button>`).join('')}
+<button class="btn sec" data-a="${al?'abreak':'areq'}" data-u="${esc(o.uid)}">${al?'💔 Rompre':'🤝 Alliance'}</button>
+<button class="btn sec" data-a="duel" data-u="${esc(o.uid)}">🏁 Défi 24 h</button>
+<button class="btn ${w.ok?'pri':'sec'}" data-a="war" data-u="${esc(o.uid)}" style="${w.ok?'':'opacity:.55'}">${armed===o.uid?'Confirmer ⚔️ ?':'⚔️ Guerre'}</button></div>`}
+      h+='</div></div>'});
+    if(rows.length===1)h+='<div class="muted">Aucune autre île pour l\'instant. Invite des amis !</div>';
+    h+='</div><div class="box2"><h4>Journal</h4>';
+    h+=g.log.length?g.log.map(l=>`<div class="logl">${esc(l.m)}</div>`).join(''):'<div class="muted">Rien pour l\'instant.</div>';
+    return h+'</div>';
+  }
+  function render(){
+    if(!open)return;const st=$('#dbody').scrollTop;
+    $('#dbody').innerHTML={pop,craft,army,dip}[tab]();$('#dbody').scrollTop=st;
+  }
+  function openDr(t){tab=t;open=true;$('#dr').classList.add('on');$('#world').classList.add('dropen');
+    for(const b of $('#dtabs').children)b.classList.toggle('on',b.dataset.t===t);render();$('#dbody').scrollTop=0}
+  function closeDr(){open=false;$('#dr').classList.remove('on');$('#world').classList.remove('dropen')}
+
+  $('#cityBtn').onclick=()=>open&&tab==='pop'?closeDr():openDr('pop');
+  $('#dipBtn').onclick=()=>open&&tab==='dip'?closeDr():openDr('dip');
+  $('#drX').onclick=closeDr;
+  $('#dtabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)openDr(b.dataset.t)});
+  const hold=()=>{busy=true;clearTimeout(busyT);busyT=setTimeout(()=>busy=false,500)};
+  $('#dr').addEventListener('pointerdown',hold);
+
+  $('#dbody').addEventListener('click',e=>{
+    const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,d=b.dataset;let res;
+    switch(a){
+      case'recruit':res=Game.recruit();break;
+      case'job':res=Game.setJob(d.r,+d.d);break;
+      case'build':{
+        const k=d.k,chk=Game.buildCheck(k);if(!chk.ok){res=chk;break}
+        closeDr();
+        Editor.openPlace(Net.me.cfg,k,{
+          onCancel:()=>show('world'),
+          onPlace:(x,y)=>{show('world');const r=Game.build(k,{x,y});if(r.msg)toast(r.msg);
+            if(r.ok){const o=World.isl.get(Net.key());if(o){World.focus(o.x,o.y+10,1.1);setTimeout(()=>World.fx('✨',o.x+x,o.y+y-30),350)}}hud();Net.save()}});
+        return}
+      case'train':res=Game.train();break;
+      case'offerOk':res=Game.acceptOffer();break;
+      case'offerNo':Game.refuseOffer();break;
+      case'contrib':res=Game.contribute(d.u,d.r);break;
+      case'gift':res=Game.gift(d.u,d.r);break;
+      case'areq':res=Game.allyReq(d.u);break;
+      case'abreak':Game.allyBreak(d.u);res={msg:'Alliance rompue'};break;
+      case'acc':{const q=G().reqs[d.u];res=q&&q.t==='duel'?Game.duelAccept(d.u):Game.allyAccept(d.u);break}
+      case'ref':Game.refuse(d.u);break;
+      case'duel':res=Game.duelReq(d.u);break;
+      case'war':{
+        const o=Net.others().find(x=>x.uid===d.u),chk=Game.warCheck(d.u,o&&o.g);
+        if(!chk.ok){res=chk;break}
+        if(armed!==d.u){armed=d.u;clearTimeout(armT);armT=setTimeout(()=>{armed=null;render()},4000);render();return}
+        armed=null;res=Game.war(d.u,o.g,Net.defOf(d.u));break}
+    }
+    if(res&&res.msg)toast(res.msg);
+    hud();render();Net.save();
+  });
+
+  /* fermer le tiroir quand on touche la carte + infos sur la fiche d'île */
+  const s0=World.cb.sea,i0=World.cb.island;
+  World.cb.sea=(x,y)=>{closeDr();closeSay();s0(x,y)};
+  World.cb.island=u=>{closeDr();closeSay();i0(u);const o=Net.others().find(x=>x.uid===u);if(o&&o.g)$('#cSub').textContent+=` · Niv ${o.g.lvl} · ⭐ ${o.g.pres}`};
+
+  setInterval(()=>{
+    if(!$('#world').classList.contains('on'))return;
+    Game.tick();hud();if(++rt%5===0)Game.roll();
+    if(open&&!busy&&++n%5===0)render();
+  },1000);
+  /* bonus du jour + messages rapides */
+  $('#dailyBtn').onclick=()=>{const r=Game.claimDaily();toast(r.msg);hud();Net.save()};
+  const QUICK=['👋 Salut !','Belle île !','Bien joué !','On s\'allie ?','Merci !','GG 🔥'];
+  const closeSay=()=>$('#say').classList.remove('on');
+  $('#sayChips').innerHTML=QUICK.map(t=>`<button class="chip" data-t="${t}">${t}</button>`).join('');
+  $('#sayBtn').onclick=()=>{closeDr();$('#say').classList.toggle('on')};
+  $('#sayChips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(b){Net.say(b.dataset.t);closeSay()}});
+  const sendSay=()=>{const i=$('#sayIn');if(i.value.trim()){Net.say(i.value);i.value='';closeSay()}};
+  $('#sayGo').onclick=sendSay;$('#sayIn').addEventListener('keydown',e=>{if(e.key==='Enter')sendSay()});
+  $('#quest').onclick=e=>{const t=e.currentTarget.dataset.tab;if(t)openDr(t)};
+  $('#resP').onclick=()=>openDr('pop');
+  $('#lvl').onclick=()=>{const g=G();toast(`Niveau ${g.lvl} · ${fl(g.xp)}/${Game.need(g.lvl)} XP`)};
+  const how=()=>$('#how').classList.add('on');
+  $('#helpBtn').onclick=how;
+  $('#howOk').onclick=()=>$('#how').classList.remove('on');
+  const h0=hud;hud=()=>{h0();if(!tipped&&$('#world').classList.contains('on')&&!localStorage.getItem('arch.tip')){tipped=true;localStorage.setItem('arch.tip','1');setTimeout(how,700)}};
+  const e0=Net.refresh;Net.refresh=()=>{e0();hud();if(open&&!busy)render()};
+})();
+</script>
+</body>
+</html>
