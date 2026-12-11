@@ -147,12 +147,7 @@ input[type=range]{flex:1;accent-color:var(--acc);height:28px;touch-action:pan-y}
 
 #wtop .ico{width:42px;height:42px;font-size:18px}
 .ico.pulse{animation:pulse 1.6s infinite}@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(255,122,89,.65)}100%{box-shadow:0 0 0 16px rgba(255,122,89,0)}}
-#say{position:absolute;left:50%;bottom:calc(88px + var(--safe-b));transform:translate(-50%,24px);width:min(92vw,380px);padding:12px;border-radius:22px;opacity:0;pointer-events:none;transition:.3s cubic-bezier(.2,.9,.3,1.2);z-index:5}
-#say.on{opacity:1;pointer-events:auto;transform:translate(-50%,0)}
-#say .chip{padding:7px 11px;font-size:13px}
-.sayrow{display:flex;gap:8px;margin-top:10px}
-#sayIn{flex:1;min-width:0;padding:10px 14px;border-radius:14px;border:0;background:#fff;font-weight:700;outline:0;user-select:text;-webkit-user-select:text}
-#world.dropen #say{opacity:0;pointer-events:none!important}
+
 
 #wsvg.calm *{animation:none!important}
 #wsvg .wi.off{display:none}
@@ -160,6 +155,27 @@ input[type=range]{flex:1;accent-color:var(--acc);height:28px;touch-action:pan-y}
 #pwIn{width:100%;margin-top:10px;padding:15px 18px;border-radius:16px;border:2px solid transparent;background:rgba(255,255,255,.9);font-weight:800;font-size:16px;text-align:center;outline:0;transition:border .2s,box-shadow .2s;user-select:text;-webkit-user-select:text}
 #pwIn:focus{border-color:var(--acc);box-shadow:0 0 0 4px rgba(255,122,89,.2)}
 #nameIn[readonly]{opacity:.7}
+
+.sayrow{display:flex;gap:8px;margin-top:10px}
+#chat{position:absolute;left:0;right:0;bottom:0;z-index:7;height:min(62vh,520px);display:flex;flex-direction:column;padding:12px 14px calc(14px + var(--safe-b));border-radius:28px 28px 0 0;transform:translateY(105%);transition:transform .35s cubic-bezier(.2,.9,.3,1)}
+#chat.on{transform:none}
+#chat .dh{display:flex;align-items:center;gap:8px}
+#chatList{flex:1;min-height:0;overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch;margin-top:8px;display:flex;flex-direction:column;gap:4px}
+#chatIn{flex:1;min-width:0;padding:11px 14px;border-radius:14px;border:0;background:#fff;font-weight:700;outline:0;user-select:text;-webkit-user-select:text;font-size:16px}
+#chatIn:disabled{opacity:.55}
+.cm{padding:6px 10px;border-radius:14px;background:rgba(255,255,255,.7);font-size:14px;font-weight:700;line-height:1.3;word-break:break-word}
+.cm.me{background:rgba(255,179,71,.3)}
+.cm b{font-weight:900}.cm .tm{opacity:.45;font-size:11px;margin-left:6px}
+.cm .rb{font-size:11px;font-weight:900;padding:1px 7px;border-radius:99px;margin-right:5px;color:#fff;background:#8a96a3}
+.cm .rb.owner{background:#e9a21b}.cm .rb.admin{background:#d9482b}.cm .rb.mod{background:#3a8fd1}
+.cm .acts{margin-top:6px}
+#chatBadge{position:absolute;top:-3px;right:-3px;min-width:18px;height:18px;border-radius:9px;background:#d9482b;color:#fff;font-size:11px;font-style:normal;font-weight:900;display:none;place-items:center;padding:0 4px}
+#chatBadge.on{display:grid}
+#world.dropen #chat{transform:translateY(105%)}
+#staff{z-index:13}
+#staff .tabs{margin-bottom:10px}
+#staff .tabs button{font-size:12.5px}
+#wtop .pill{white-space:nowrap;padding:8px 11px;font-size:13px}#wtop .ico{width:38px;height:38px;font-size:16px}#wtop>div{gap:6px!important}
 </style>
 </head>
 <body>
@@ -215,12 +231,12 @@ input[type=range]{flex:1;accent-color:var(--acc);height:28px;touch-action:pan-y}
   <svg class="sea" id="wsvg"></svg>
   <div class="hud" id="wtop">
     <div class="pill glass"><span class="dot on"></span><span id="online">1 en ligne</span></div>
-    <div style="display:flex;gap:8px"><button class="ico" id="dailyBtn" title="Bonus du jour" style="display:none">🎁</button><button class="ico" id="sayBtn" title="Message">💬</button><button class="ico" id="helpBtn" title="Comment jouer">❓</button><button class="ico" id="homeBtn" title="Aller sur mon île">🏠</button><button class="ico" id="editBtn" title="Modifier mon île">✏️</button></div>
+    <div style="display:flex;gap:8px"><button class="ico" id="dailyBtn" title="Bonus du jour" style="display:none">🎁</button><button class="ico" id="staffBtn" title="Staff" style="display:none">🛡️</button><button class="ico" id="sayBtn" title="Chat" style="position:relative">💬<i id="chatBadge"></i></button><button class="ico" id="helpBtn" title="Comment jouer">❓</button><button class="ico" id="homeBtn" title="Aller sur mon île">🏠</button><button class="ico" id="editBtn" title="Modifier mon île">✏️</button></div>
   </div>
   <div class="hud" id="wstat"><div class="pill glass" id="lvl"><b id="lvN">Niv 1</b><div class="xp"><i id="xpB"></i></div></div><div class="pill glass" id="resP"></div><button class="pill glass" id="quest"></button></div>
   <div id="card" class="glass"><div style="font-size:30px">🏝️</div><div><b id="cName"></b><small id="cSub"></small></div><button class="ico x" id="cX" style="width:36px;height:36px;font-size:15px">✕</button></div>
   <div class="hud" id="wbot"><button class="ico" id="cityBtn" title="Ma cité">🏘️</button><div id="react" class="glass"></div><button class="ico" id="dipBtn" title="Diplomatie">🌍</button></div>
-  <div id="say" class="glass"><div class="chips" id="sayChips"></div><div class="sayrow"><input id="sayIn" maxlength="40" placeholder="Écrire un message…" autocomplete="off"><button class="btn pri sm" id="sayGo">Envoyer</button></div></div>
+  <div id="chat" class="glass"><div class="dh"><b>💬 Chat général</b><button class="ico x" id="chatX" style="width:36px;height:36px;font-size:15px;margin-left:auto">✕</button></div><div id="chatList"></div><div class="sayrow"><input id="chatIn" maxlength="120" placeholder="Écrire un message…" autocomplete="off"><button class="btn pri sm" id="chatGo">Envoyer</button></div></div>
   <div id="dr" class="glass"><div class="dh"><div class="tabs" id="dtabs"><button data-t="pop" class="on">👥 Habitants</button><button data-t="craft">🔨 Construire</button><button data-t="army">⚔️ Armée</button><button data-t="dip">🌍 Îles</button></div><button class="ico x" id="drX" style="width:36px;height:36px;font-size:15px;flex:none">✕</button></div><div id="dbody"></div></div>
 </section>
 <div id="how" class="ov"><div class="glass hbox"><h2>Comment jouer ?</h2>
@@ -229,7 +245,8 @@ input[type=range]{flex:1;accent-color:var(--acc);height:28px;touch-action:pan-y}
 <p><b>⭐ Tu montes de niveau.</b> Produire et construire donne de l'XP. Chaque niveau débloque des décors, la caserne, les navires…</p>
 <p><b>🌍 Tu rencontres les autres.</b> Cadeaux, alliances, défis de 24 h. Les guerres ne s'ouvrent qu'au niveau 6 : avant, personne ne peut t'attaquer.</p>
 <p><b>🎯 Suis l'objectif</b> affiché en haut : il te guide pas à pas.</p>
-<button class="btn pri" id="howOk">C'est parti !</button><button class="btn sec" id="logoutBtn" style="display:none">Changer de compte</button></div></div>
+<p class="muted">Ton ID joueur : <span id="myId" style="user-select:text;-webkit-user-select:text;word-break:break-all"></span></p><button class="btn pri" id="howOk">C'est parti !</button><button class="btn sec" id="logoutBtn" style="display:none">Changer de compte</button></div></div>
+<div id="staff" class="ov"><div class="glass hbox"><h2>🛡️ Staff</h2><div class="tabs" id="stTabs"></div><div id="stBody"></div><button class="btn sec" id="stX">Fermer</button></div></div>
 <div id="toast" class="glass"></div>
 
 <script>
@@ -296,7 +313,8 @@ window.ARCHIPEL_FIREBASE = {
       const{db,D}=F,R=p=>D.ref(db,p);
       const coll=(path,q)=>({
         where:(f,op,v)=>{if(op!=='==')throw new Error('where : seul == est géré');return coll(path,{f,v})},
-        onSnapshot:(next,err)=>D.onValue(q?D.query(R(path),D.orderByChild(q.f),D.equalTo(q.v)):R(path),
+        last:n=>coll(path,{last:n}),
+        onSnapshot:(next,err)=>D.onValue(q?(q.last?D.query(R(path),D.orderByChild('ts'),D.limitToLast(q.last)):D.query(R(path),D.orderByChild(q.f),D.equalTo(q.v))):R(path),
           s=>{const docs=[];s.forEach(c=>{docs.push({id:c.key,data:()=>c.val()})});next({docs})},
           e=>err&&err(e))
       });
@@ -857,7 +875,7 @@ const Game=(()=>{
   }
   /* version publique (lue sur les autres îles) */
   const pub=o=>{const c=clean(o);return{lvl:c.lvl,pres:c.pres,sol:c.sol,res:c.res,shield:c.shield,ally:c.ally,pop:c.pop,prod:c.prod}};
-  const cnt=t=>hooks.cfg().it.filter(i=>i.t===t).length;
+  const cnt=t=>(hooks.cfg().it||[]).filter(i=>i.t===t).length;
   const maxPop=()=>3+2*cnt('house'),capSol=()=>4*cnt('barracks'),ships=()=>cnt('warship'),cap=()=>150+40*g.lvl,workers=()=>g.pop-g.sol;
   const idle=()=>workers()-g.job.w-g.job.s-g.job.f;
   const mult=r=>{
@@ -865,7 +883,7 @@ const Game=(()=>{
     if(g.buff&&Date.now()<g.buff.until)m*=g.buff.m;return m;
   };
   const rate=r=>g.job[r]*BASE[r]*mult(r)/60;
-  const defOf=(sol,cfg)=>{const c=t=>cfg.it.filter(i=>i.t===t).length;return 10+sol*3+c('lighthouse')*8+c('watchtower')*12};
+  const defOf=(sol,cfg)=>{const c=t=>(cfg.it||[]).filter(i=>i.t===t).length;return 10+sol*3+c('lighthouse')*8+c('watchtower')*12};
   const atk=()=>g.sol*3+ships()*10,def=()=>defOf(g.sol,hooks.cfg());
   const unlocked=t=>DECOR[t]!=null&&DECOR[t]<=g.lvl;
   const log=m=>{g.log.unshift({t:Date.now(),m});g.log.length=Math.min(g.log.length,12)};
@@ -1221,7 +1239,6 @@ const Game=(()=>{
     if(!room){if(!db)setStatus(false,'Mode solo (hors ligne)');return}
     setStatus(true,'Multijoueur en direct');
     try{room.onPeers(readPeers)}catch(e){}
-    try{room.on('say',d=>{if(!d||typeof d.t!=='string'||!peers.has(d.sid))return;World.sayBoat(d.sid,d.t)})}catch(e){}
     try{room.on('react',d=>{if(!d||!EMO.includes(d.e))return;World.fx(d.e,num(d.x,6000),num(d.y,6000))})}catch(e){}
     pubPresence();
   }
@@ -1304,8 +1321,7 @@ const Game=(()=>{
   /* ---- réactions ---- */
   World.cb.visit=b=>toast(`${b.nm||'Un joueur'} visite ton île 👋`);
   Game.hooks.theirCont=u=>{const v=dbIsl.get(u),c=v&&v.raw&&v.raw.cont;return c&&typeof c==='object'?Math.max(0,+c[myKey()]||0):0};
-  window.Net={say:t=>{t=String(t||'').replace(/[<>]/g,'').trim().slice(0,40);if(!t)return;World.sayBoat('me',t);if(room)try{room.emit('say',{sid:me.sid,t})}catch(e){}},
-    me,key:myKey,hasDb:()=>!!(db&&me.uid),save,refresh,
+  window.Net={db:()=>db,me,key:myKey,hasDb:()=>!!(db&&me.uid),save,refresh,
     others:()=>[...dbIsl].filter(([u])=>u!==myKey()).map(([u,v])=>({uid:u,name:v.owner,cfg:v.cfg,g:v.g})),
     defOf:u=>{const v=dbIsl.get(u);return v&&v.g?Game.defOf(v.g.sol,v.cfg):10}};
   $('#react').innerHTML=EMO.map(e=>`<button data-e="${e}">${e}</button>`).join('');
@@ -1320,167 +1336,54 @@ const Game=(()=>{
 })();
 </script>
 <script>
-/* ===== Archipel – interface de jeu : HUD + tiroir Peuple / Craft / Armée / Diplo ===== */
-(()=>{
-  const G=()=>Game.g,R=Game.R,fl=n=>Math.floor(n+1e-6);
-  let rt=0,tab='pop',open=false,busy=false,busyT,armed=null,armT,n=0,tipped=false;
-  const cost=c=>'<span class="cost">'+Object.entries(c).map(([r,v])=>`<span class="${G().res[r]>=v?'':'no'}">${R[r]} ${v}</span>`).join('')+'</span>';
-  const ago=ms=>{const m=Math.max(1,Math.ceil(ms/6e4));return m>=60?Math.floor(m/60)+' h '+(m%60)+' min':m+' min'};
+/* ===== Archipel – chat général + staff (rôles, mute, ban, signalements) ===== */
+const Chat=(()=>{
+  const RANK={owner:3,admin:2,mod:1},LBL={owner:'Fondateur',admin:'Admin',mod:'Modo'},ICO={owner:'👑',admin:'🛡️',mod:'🔨'};
+  const staff=new Map(),mutes=new Map(),bans=new Map(),reports=new Map();
+  let db=null,msgs=[],open=false,unread=0,lastSeen=0,firstChat=true,exp=null,lastSend=0,repSub=false,stTab='rep',tick=0;
+  const uid=()=>Net.me.uid,now=()=>Date.now();
+  const rank=u=>{const s=staff.get(u);return s&&RANK[s.r]||0};
+  const myRank=()=>rank(uid());
+  const myRole=()=>{const s=staff.get(uid());return s&&RANK[s.r]?s.r:null};
+  const active=m=>m&&(!m.until||m.until>now());
+  const muteOf=u=>{const m=mutes.get(u);return m&&m.until>now()?m:null};
+  const banOf=u=>{const m=bans.get(u);return active(m)?m:null};
+  const badge=u=>{const s=staff.get(u);return s&&RANK[s.r]?`<span class="rb ${s.r}">${ICO[s.r]} ${LBL[s.r]}</span>`:''};
+  const canMute=t=>myRank()>=1&&rank(t)<myRank()&&t!==uid();
+  const canBan=t=>myRank()>=2&&rank(t)<myRank()&&t!==uid();
+  const dur=ms=>{const m=Math.ceil(ms/6e4);return m>=1440?Math.round(m/1440)+' j':m>=60?Math.round(m/60)+' h':m+' min'};
+  const hm=ts=>{const d=new Date(ts);return d.getHours()+':'+String(d.getMinutes()).padStart(2,'0')};
+  const clean=t=>String(t||'').replace(/[<>]/g,'').replace(/\s+/g,' ').trim().slice(0,120);
+  const name=u=>{const m=msgs.find(x=>x.u===u);if(m)return m.n;const o=Net.others().find(x=>x.uid===u);return o?o.name:(staff.get(u)||{}).n||'?'};
 
-  function hud(){
-    const g=G(),cap=Game.cap();
-    $('#lvN').textContent='Niv '+g.lvl;$('#xpB').style.width=Math.min(100,g.xp/Game.need(g.lvl)*100)+'%';
-    const q=Game.quest(),qe=$('#quest');
-    if(q){qe.dataset.tab=q.tab;qe.innerHTML=`🎯 <b>${q.t}</b>`+(q.c?' '+cost(q.c):'')}else{qe.dataset.tab='';qe.innerHTML='🏆 Tous les objectifs accomplis !'}
-    const dr=Game.dailyReady();$('#dailyBtn').style.display=dr?'':'none';$('#dailyBtn').classList.toggle('pulse',dr);
-    $('#resP').innerHTML=['w','s','f'].map(r=>`<span class="${g.res[r]>=cap-1?'full':''}">${R[r]} ${fl(g.res[r])}</span>`).join(' ')+` <span>⭐ ${g.pres}</span>`;
+  /* ---- affichage du chat ---- */
+  function renderChat(){
+    const L=$('#chatList');if(!L)return;
+    const nb=L.scrollHeight-L.scrollTop-L.clientHeight<60;
+    L.innerHTML=msgs.length?msgs.map(m=>{
+      const mine=m.u===uid(),ex=exp===m.id;
+      let a='';
+      if(ex){
+        if(!mine)a+=`<button class="btn sec" data-c="rep" data-i="${m.id}">🚩 Signaler</button>`;
+        if(myRank()>=1){
+          a+=`<button class="btn sec" data-c="del" data-i="${m.id}">🗑️ Supprimer</button>`;
+          if(canMute(m.u))a+=['10 min|600000','1 h|3600000','24 h|86400000'].map(x=>{const[l,v]=x.split('|');return`<button class="btn sec" data-c="mute" data-u="${esc(m.u)}" data-d="${v}">🔇 ${l}</button>`}).join('');
+          if(canBan(m.u))a+=`<button class="btn sec" data-c="ban" data-u="${esc(m.u)}" data-d="86400000">⛔ Ban 24 h</button>`;
+        }
+      }
+      return`<div class="cm${mine?' me':''}" data-i="${m.id}">${badge(m.u)}<b>${esc(m.n)}</b><span class="tm">${hm(m.ts)}</span><div>${esc(m.t)}</div>${a?`<div class="acts">${a}</div>`:''}</div>`}).join(''):'<div class="muted" style="text-align:center;margin-top:20px">Aucun message. Dis bonjour 👋</div>';
+    if(nb||open&&L.dataset.init!=='1'){L.scrollTop=L.scrollHeight;if(open)L.dataset.init='1'}
+    inputState();
   }
-
-  /* ---- onglets ---- */
-  function pop(){
-    const g=G();
-    const now=Date.now(),bi=(Net.me.cfg||{}).bi||'tropical',bs=Game.BIO[bi];
-    let ex='';
-    if(g.buff&&g.buff.until>now)ex+=`<div class="box2"><h4>${esc(g.buff.n)} <span class="tag ${g.buff.m<1?'r':''}">×${g.buff.m}</span></h4><div class="muted">Encore ${ago(g.buff.until-now)}</div></div>`;
-    if(g.offer&&g.offer.until>now){const o=g.offer;ex+=`<div class="box2"><h4>🛒 Marchand de passage</h4><div class="muted">Échange ${o.gv.n} ${R[o.gv.r]} contre ${o.gt.n} ${R[o.gt.r]} · reste ${ago(o.until-now)}</div><div class="acts"><button class="btn pri sm" data-a="offerOk">Accepter</button><button class="btn sec sm" data-a="offerNo">Refuser</button></div></div>`}
-    let h=ex+`<div class="tip">Tes habitants récoltent tout seuls, même quand tu es absent. Choisis ce que fait chacun.</div><div class="box2"><h4>Habitants <span class="tag">${g.pop}/${Game.maxPop()}</span></h4>
-<div class="muted">${Game.idle()} libre(s) · ${g.sol} soldat(s) · stockage max ${Game.cap()} par ressource</div>
-<div class="acts"><button class="btn pri sm" data-a="recruit">Accueillir un habitant</button>${cost({f:20})}</div>
-<div class="muted" style="margin-top:6px">Construis des maisons pour augmenter la place disponible.</div></div>
-<div class="box2"><h4>Métiers</h4>`;
-    for(const r of'wsf')h+=`<div class="jr"><span>${R[r]} ${Game.JOBS[r]}</span><span class="rt">+${(Game.rate(r)*60).toFixed(1)}/min</span><button class="sq" data-a="job" data-r="${r}" data-d="-1">−</button><span class="n">${g.job[r]}</span><button class="sq" data-a="job" data-r="${r}" data-d="1">+</button></div>`;
-    h+=`<div class="muted" style="margin-top:6px">Spécialité du biome ${ISL.BIOMES[bi].n} : +${Math.round(Game.T.biome*100)} % ${R[bs]}</div>`;
-    return h+`</div><div class="box2"><h4>Progression <span class="tag y">Niveau ${g.lvl}</span></h4><div class="xp" style="width:100%;height:9px"><i style="width:${Math.min(100,g.xp/Game.need(g.lvl)*100)}%"></i></div>
-<div class="muted" style="margin-top:6px">${fl(g.xp)} / ${Game.need(g.lvl)} XP · tu en gagnes en produisant, construisant et en relevant des défis.<br>🎁 Bonus du jour : série ${g.st}/7</div></div>`;
+  function inputState(){
+    const i=$('#chatIn'),g=$('#chatGo'),m=muteOf(uid());
+    if(!i)return;
+    i.disabled=g.disabled=!!m;
+    i.placeholder=m?`🔇 Tu es muet encore ${dur(m.until-now())}`:'Écrire un message…';
   }
-  function craft(){
-    const g=G();let h='<div class="tip">Construire coûte des ressources. Le bâtiment apparaît sur ton île.</div><div class="box2"><h4>Bâtiments</h4>';
-    for(const k in Game.BUILD){const b=Game.BUILD[k],lk=g.lvl<b.lv;
-      h+=`<div class="bd ${lk?'lk':''}">${ISL.icon(k,'tropical')}<div class="t"><b>${b.n} <span class="tag">${Game.cnt(k)}/${b.max}</span></b><span class="muted">${b.d}</span><br>${lk?`<span class="tag y">🔒 Niveau ${b.lv}</span>`:cost(b.c)}</div>${lk?'':`<button class="btn pri sm" data-a="build" data-k="${k}">Construire</button>`}</div>`}
-    h+='</div><div class="box2"><h4>Décors à débloquer</h4>';
-    const by={};for(const k in Game.DECOR)(by[Game.DECOR[k]]=by[Game.DECOR[k]]||[]).push(ISL.ITEMS[k]);
-    for(const l in by)h+=`<div class="muted"><b>Niv ${l}</b> ${by[l].join(', ')} ${+l<=g.lvl?'✓':'🔒'}</div>`;
-    return h+'<div class="muted" style="margin-top:6px">Pose-les depuis ✏️ (éditeur d\'île).</div></div>';
-  }
-  function army(){
-    const g=G(),now=Date.now();
-    let h=`<div class="tip">Les soldats et navires servent à attaquer et à défendre. Ils sont utiles dès le niveau 6.</div><div class="box2"><h4>Armée <span class="tag">${g.sol}/${Game.capSol()} soldats</span></h4>
-<div class="muted">⚔️ Attaque ${Game.atk()} · 🛡️ Défense ${Game.def()} · ⛵ ${Game.ships()} navire(s) de guerre</div>
-<div class="acts"><button class="btn pri sm" data-a="train">Entraîner un soldat</button>${cost({f:15,w:5})}</div></div>
-<div class="box2"><h4>Statut</h4>`;
-    if(g.lvl<Game.WAR_LVL)h+=`<div class="muted">🛡️ Île protégée (niveaux 1 à 5) : personne ne peut t'attaquer. Les guerres s'ouvrent au niveau ${Game.WAR_LVL}. Tu peux déjà bâtir ta caserne (niv. 3) et t'entraîner.</div>`;
-    else h+=`<div class="muted">⚔️ Guerres ouvertes : tu peux attaquer des îles de niveau ${g.lvl-3} à ${g.lvl+3} (≥ ${Game.WAR_LVL}).</div>`;
-    if(g.shield>now)h+=`<div class="muted">🛡️ Bouclier de repos : encore ${ago(g.shield-now)}</div>`;
-    if(g.rt>now)h+=`<div class="muted">💤 Troupes au repos : ${ago(g.rt-now)}</div>`;
-    return h+'</div>';
-  }
-  function dip(){
-    const g=G(),now=Date.now();
-    if(!Net.hasDb())return'<div class="box2"><h4>Diplomatie</h4><div class="muted">La diplomatie demande d\'être connecté au serveur : ouvre le jeu depuis le lien partagé, connecté à ton compte.</div></div>';
-    let h='<div class="tip">Rencontre les autres joueurs : cadeaux, alliances, défis de 24 h et guerres.</div>';
-    const rq=Object.entries(g.reqs);
-    if(rq.length){h+='<div class="box2"><h4>Demandes</h4>';
-      for(const[u,q]of rq)h+=`<div class="bd"><div class="t"><b>${esc(q.n)}</b><span class="muted">${q.t==='ally'?'propose une alliance':'te lance un défi de 24 h'}</span></div><button class="btn pri sm" data-a="acc" data-u="${esc(u)}">Accepter</button><button class="btn sec sm" data-a="ref" data-u="${esc(u)}">Refuser</button></div>`;
-      h+='</div>'}
-    if(g.duel){const d=g.duel;h+=`<div class="box2"><h4>🏁 Défi contre ${esc(d.wn)}</h4><div class="muted">${d.mine==null?`Fin dans ${ago(d.until-now)} · score = production par habitant`:`Ton score : ${d.mine} · en attente de ${esc(d.wn)}…`}</div></div>`}
-    for(const u of g.ally){
-      const o=Net.others().find(x=>x.uid===u),i=Game.projInfo(u);
-      h+=`<div class="box2"><h4>🏛️ Projet commun · ${o?esc(o.cfg.n):'allié'} <span class="tag y">Palier ${i.tier}</span></h4>`+
-        (i.goal?`<div class="xp" style="width:100%;height:9px"><i style="width:${Math.min(100,(i.total-i.from)/(i.goal-i.from)*100)}%"></i></div><div class="muted" style="margin-top:6px">${fl(i.total)} / ${i.goal} ressources · toi ${fl(i.mine)} · eux ${fl(i.th)}</div><div class="acts">${['w','s','f'].map(r=>`<button class="btn sec" data-a="contrib" data-u="${esc(u)}" data-r="${r}">+25 ${R[r]}</button>`).join('')}</div>`:'<div class="muted">Projet terminé, bravo ! 🎉</div>')+'</div>';
-    }
-    const rows=Net.others().map(o=>({...o,lvl:o.g?o.g.lvl:1,pres:o.g?o.g.pres:0}));
-    rows.push({me:true,name:'toi',cfg:{n:'Ton île'},lvl:g.lvl,pres:g.pres,g});
-    rows.sort((a,b)=>b.pres-a.pres||b.lvl-a.lvl);
-    h+='<div class="box2"><h4>Classement &amp; îles</h4>';
-    rows.forEach((o,i)=>{
-      h+=`<div class="bd"><div class="t"><b>#${i+1} ${esc(o.cfg.n)} <span class="tag">Niv ${o.lvl}</span>${!o.me&&g.ally.includes(o.uid)?'<span class="tag">Allié</span>':''}${o.lvl<Game.WAR_LVL?'<span class="tag y">🛡️</span>':''}</b><span class="muted">${o.me?'C\'est toi':'par '+esc(o.name)} · ⭐ ${o.pres}</span>`;
-      if(!o.me){const w=Game.warCheck(o.uid,o.g),al=g.ally.includes(o.uid);
-        h+=`<div class="acts">${['w','s','f'].map(r=>`<button class="btn sec" data-a="gift" data-u="${esc(o.uid)}" data-r="${r}">🎁 ${R[r]}</button>`).join('')}
-<button class="btn sec" data-a="${al?'abreak':'areq'}" data-u="${esc(o.uid)}">${al?'💔 Rompre':'🤝 Alliance'}</button>
-<button class="btn sec" data-a="duel" data-u="${esc(o.uid)}">🏁 Défi 24 h</button>
-<button class="btn ${w.ok?'pri':'sec'}" data-a="war" data-u="${esc(o.uid)}" style="${w.ok?'':'opacity:.55'}">${armed===o.uid?'Confirmer ⚔️ ?':'⚔️ Guerre'}</button></div>`}
-      h+='</div></div>'});
-    if(rows.length===1)h+='<div class="muted">Aucune autre île pour l\'instant. Invite des amis !</div>';
-    h+='</div><div class="box2"><h4>Journal</h4>';
-    h+=g.log.length?g.log.map(l=>`<div class="logl">${esc(l.m)}</div>`).join(''):'<div class="muted">Rien pour l\'instant.</div>';
-    return h+'</div>';
-  }
-  function render(){
-    if(!open)return;const st=$('#dbody').scrollTop;
-    $('#dbody').innerHTML={pop,craft,army,dip}[tab]();$('#dbody').scrollTop=st;
-  }
-  function openDr(t){tab=t;open=true;$('#dr').classList.add('on');$('#world').classList.add('dropen');
-    for(const b of $('#dtabs').children)b.classList.toggle('on',b.dataset.t===t);render();$('#dbody').scrollTop=0}
-  function closeDr(){open=false;$('#dr').classList.remove('on');$('#world').classList.remove('dropen')}
-
-  $('#cityBtn').onclick=()=>open&&tab==='pop'?closeDr():openDr('pop');
-  $('#dipBtn').onclick=()=>open&&tab==='dip'?closeDr():openDr('dip');
-  $('#drX').onclick=closeDr;
-  $('#dtabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)openDr(b.dataset.t)});
-  const hold=()=>{busy=true;clearTimeout(busyT);busyT=setTimeout(()=>busy=false,500)};
-  $('#dr').addEventListener('pointerdown',hold);
-
-  $('#dbody').addEventListener('click',e=>{
-    const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,d=b.dataset;let res;
-    switch(a){
-      case'recruit':res=Game.recruit();break;
-      case'job':res=Game.setJob(d.r,+d.d);break;
-      case'build':{
-        const k=d.k,chk=Game.buildCheck(k);if(!chk.ok){res=chk;break}
-        closeDr();
-        Editor.openPlace(Net.me.cfg,k,{
-          onCancel:()=>show('world'),
-          onPlace:(x,y)=>{show('world');const r=Game.build(k,{x,y});if(r.msg)toast(r.msg);
-            if(r.ok){const o=World.isl.get(Net.key());if(o){World.focus(o.x,o.y+10,1.1);setTimeout(()=>World.fx('✨',o.x+x,o.y+y-30),350)}}hud();Net.save()}});
-        return}
-      case'train':res=Game.train();break;
-      case'offerOk':res=Game.acceptOffer();break;
-      case'offerNo':Game.refuseOffer();break;
-      case'contrib':res=Game.contribute(d.u,d.r);break;
-      case'gift':res=Game.gift(d.u,d.r);break;
-      case'areq':res=Game.allyReq(d.u);break;
-      case'abreak':Game.allyBreak(d.u);res={msg:'Alliance rompue'};break;
-      case'acc':{const q=G().reqs[d.u];res=q&&q.t==='duel'?Game.duelAccept(d.u):Game.allyAccept(d.u);break}
-      case'ref':Game.refuse(d.u);break;
-      case'duel':res=Game.duelReq(d.u);break;
-      case'war':{
-        const o=Net.others().find(x=>x.uid===d.u),chk=Game.warCheck(d.u,o&&o.g);
-        if(!chk.ok){res=chk;break}
-        if(armed!==d.u){armed=d.u;clearTimeout(armT);armT=setTimeout(()=>{armed=null;render()},4000);render();return}
-        armed=null;res=Game.war(d.u,o.g,Net.defOf(d.u));break}
-    }
-    if(res&&res.msg)toast(res.msg);
-    hud();render();Net.save();
-  });
-
-  /* fermer le tiroir quand on touche la carte + infos sur la fiche d'île */
-  const s0=World.cb.sea,i0=World.cb.island;
-  World.cb.sea=(x,y)=>{closeDr();closeSay();s0(x,y)};
-  World.cb.island=u=>{closeDr();closeSay();i0(u);const o=Net.others().find(x=>x.uid===u);if(o&&o.g)$('#cSub').textContent+=` · Niv ${o.g.lvl} · ⭐ ${o.g.pres}`};
-
-  setInterval(()=>{
-    if(!$('#world').classList.contains('on'))return;
-    Game.tick();hud();if(++rt%5===0)Game.roll();
-    if(open&&!busy&&++n%5===0)render();
-  },1000);
-  /* bonus du jour + messages rapides */
-  $('#dailyBtn').onclick=()=>{const r=Game.claimDaily();toast(r.msg);hud();Net.save()};
-  const QUICK=['👋 Salut !','Belle île !','Bien joué !','On s\'allie ?','Merci !','GG 🔥'];
-  const closeSay=()=>$('#say').classList.remove('on');
-  $('#sayChips').innerHTML=QUICK.map(t=>`<button class="chip" data-t="${t}">${t}</button>`).join('');
-  $('#sayBtn').onclick=()=>{closeDr();$('#say').classList.toggle('on')};
-  $('#sayChips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(b){Net.say(b.dataset.t);closeSay()}});
-  const sendSay=()=>{const i=$('#sayIn');if(i.value.trim()){Net.say(i.value);i.value='';closeSay()}};
-  $('#sayGo').onclick=sendSay;$('#sayIn').addEventListener('keydown',e=>{if(e.key==='Enter')sendSay()});
-  $('#quest').onclick=e=>{const t=e.currentTarget.dataset.tab;if(t)openDr(t)};
-  $('#resP').onclick=()=>openDr('pop');
-  $('#lvl').onclick=()=>{const g=G();toast(`Niveau ${g.lvl} · ${fl(g.xp)}/${Game.need(g.lvl)} XP`)};
-  const how=()=>$('#how').classList.add('on');
-  $('#helpBtn').onclick=how;
-  $('#howOk').onclick=()=>$('#how').classList.remove('on');
-  const h0=hud;hud=()=>{h0();if(!tipped&&$('#world').classList.contains('on')&&!localStorage.getItem('arch.tip')){tipped=true;localStorage.setItem('arch.tip','1');setTimeout(how,700)}};
-  const e0=Net.refresh;Net.refresh=()=>{e0();hud();if(open&&!busy)render()};
-})();
-</script>
-</body>
-</html>
+  function badgeUpd(){const b=$('#chatBadge');b.textContent=unread>9?'9+':unread;b.classList.toggle('on',unread>0&&!open)}
+  function openChat(){if($('#dr').classList.contains('on'))$('#drX').click();open=true;$('#chat').classList.add('on');$('#chatList').dataset.init='';unread=0;lastSeen=msgs.length?msgs[msgs.length-1].ts:now();badgeUpd();renderChat()}
+  function closeChat(){open=false;$('#chat').classList.remove('on');exp=null;$('#chatIn').blur()}
+  function send(){
+    const i=$('#chatIn'),t=clean(i.value);if(!t||!db)return;
+    if(banOf(uid()))return toast('Tu es ba
