@@ -617,7 +617,7 @@ const Chat=(()=>{
   function badgeUpd(){const b=$('#chatBadge');b.textContent=unread>9?'9+':unread;b.classList.toggle('on',unread>0&&!open)}
   function staffBadgeUpd(){
     const btn=$('#staffBtn');if(!btn)return;
-    btn.textContent='🛡️';
+    btn.replaceChildren('🛡️');
   }
   function openChat(){if($('#dr').classList.contains('on'))$('#drX').click();open=true;$('#chat').classList.add('on');$('#chatList').dataset.init='';unread=0;lastSeen=msgs.length?msgs[msgs.length-1].ts:now();badgeUpd();renderChat()}
   function closeChat(){open=false;$('#chat').classList.remove('on');exp=null;$('#chatIn').blur()}
