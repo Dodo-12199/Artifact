@@ -43,7 +43,6 @@ const Game=(()=>{
     d.log=Array.isArray(o.log)?o.log.slice(0,12).map(l=>({t:num(l&&l.t,0,0,Date.now()+864e5),m:String(l&&l.m||'').replace(/[<>]/g,'').slice(0,120)})):[];
     return d;
   }
-  /* version publique (lue sur les autres îles) */
   const pub=o=>{const c=clean(o);return{lvl:c.lvl,pres:c.pres,sol:c.sol,res:c.res,shield:c.shield,ally:c.ally,pop:c.pop,prod:c.prod,ti:c.ti}};
   const cnt=t=>(hooks.cfg().it||[]).filter(i=>i.t===t).length;
   const eff=t=>(hooks.cfg().it||[]).reduce((a,i)=>i.t===t?a+(1+(i.l||1))/2:a,0);
@@ -88,7 +87,6 @@ const Game=(()=>{
     while(QUESTS[g.q]&&n++<5&&QUESTS[g.q].ok()){const q=QUESTS[g.q];g.q++;if(q.xp)gainXp(q.xp);const m=`🎯 Objectif accompli : ${q.t}${q.xp?` (+${q.xp} XP)`:''}`;log(m);hooks.toast(m)}
   }
   const maxBl=()=>(hooks.cfg().it||[]).reduce((a,i)=>Math.max(a,i.l||1),1);
-  /* ---- niveaux de bâtiments (1 à 3) : coût ×1,8 par niveau ; niveau 2 dès le niv. 4, niveau 3 dès le niv. 7 ---- */
   const BL=[0,1,4,7];
   const upCost=(t,l)=>{const k=Math.pow(1.8,l),o={};for(const r in BUILD[t].c)o[r]=Math.round(BUILD[t].c[r]*k/5)*5;return o};
   function upInfo(t){
@@ -105,7 +103,6 @@ const Game=(()=>{
     gainXp(Object.values(u.cost).reduce((a,v)=>a+v,0)/3);const m=`${BUILD[t].n} amélioré(e) au niveau ${u.to} !`;log(m);done();return ok(m);
   }
 
-  /* ---- succès et titres ---- */
   const bTot=()=>Object.keys(BUILD).reduce((a,k)=>a+cnt(k),0);
   const ACH=[
     {id:'roof',e:'🏠',n:'Premier toit',d:'Construis une maison',ti:'Villageois',ok:()=>cnt('house')>=1,xp:20},
@@ -160,7 +157,6 @@ const Game=(()=>{
     g.prod+=prod;gainXp(prod*T.xp);duelCheck(now);projCheck();checkQuest();checkAch();return prod;
   }
 
-  /* ---- actions locales ---- */
   function recruit(){
     if(g.pop>=maxPop())return no('Construis une maison pour accueillir plus d\'habitants');
     if(g.res.f<20)return no('Il faut 20 🍖');
@@ -193,7 +189,6 @@ const Game=(()=>{
     g.res.f-=15;g.res.w-=5;g.sol++;fix();gainXp(8);done();return ok('Un soldat est entraîné');
   }
 
-  /* ---- bonus quotidien ---- */
   const day=()=>Math.floor((Date.now()-new Date().getTimezoneOffset()*60000)/864e5);
   const dailyReady=()=>g.dl!==day();
   function claimDaily(){
@@ -203,7 +198,6 @@ const Game=(()=>{
     for(const r of'wsf')g.res[r]+=gain[r];gainXp(15+g.st*5);
     const m=`🎁 Bonus du jour (série ${g.st}) : +${gain.w}🪵 +${gain.s}🪨 +${gain.f}🍖`;log(m);done();return ok(m);
   }
-  /* ---- événements aléatoires (pendant que tu es en ligne) ---- */
   function roll(now=Date.now()){
     if(g.offer&&now>g.offer.until)g.offer=null;
     if(g.buff&&now>g.buff.until)g.buff=null;
@@ -227,7 +221,6 @@ const Game=(()=>{
   }
   const refuseOffer=()=>{g.offer=null;done()};
 
-  /* ---- projet commun avec un allié (paliers cumulés des deux îles) ---- */
   function projInfo(uid){
     const mine=g.cont[uid]||0,th=hooks.theirCont(uid)||0,total=mine+th;let tier=0;
     while(PT[tier+1]!=null&&total>=PT[tier+1])tier++;
@@ -242,8 +235,6 @@ const Game=(()=>{
       if(i.tier>have){for(let t=have+1;t<=i.tier;t++){gainXp(150*t);g.pres+=4*t;g.pt++;const m=`🏛️ Projet commun : palier ${t} atteint ! +${4*t} ⭐`;log(m);hooks.toast(m)}g.pj[u]=i.tier;done()}}
   }
 
-  /* ---- diplomatie ---- */
-  const myName=()=>hooks.name?hooks.name():'?';
   function gift(to,r,n=20){
     if(!to||!'wsf'.includes(r))return no('Envoi invalide');
     if(g.res[r]<n)return no('Pas assez de ressources');
@@ -286,7 +277,6 @@ const Game=(()=>{
     done();
   }
 
-  /* ---- guerre : info = {g:publicStateOfTarget, def:numberDefence} ---- */
   function warCheck(uid,t){
     const now=Date.now();
     if(g.lvl<WAR_LVL)return no(`Guerres ouvertes au niveau ${WAR_LVL}`);
@@ -313,7 +303,6 @@ const Game=(()=>{
     hooks.event(uid,'raid',{win:false,defLoss});const m='⚔️ Défaite… tes troupes se replient';log(m);done();return ok(m);
   }
 
-  /* ---- événements reçus ---- */
   function handleEvent(e){
     if(!e||!e.id||g.seen.includes(e.id))return;g.seen.unshift(e.id);g.seen.length=Math.min(g.seen.length,40);
     const d=e.d||{},who=String(e.fn||'Un joueur').replace(/[<>]/g,'').slice(0,14),from=String(e.from||'').slice(0,64);
@@ -350,7 +339,6 @@ const Game=(()=>{
   let db=null,room=null,user=null,adopted=false,firstPeers=true,lastReact=0;
   const dbIsl=new Map(),peers=new Map();
 
-  /* île locale de secours */
   if(!window.ARCHIPEL_LOGIN)try{const c=JSON.parse(LS('arch.cfg')||'null');if(c){me.cfg=ISL.sanitize(c);me.slot=Math.max(0,parseInt(LS('arch.slot'))||0)}}catch(e){}
   if(!window.ARCHIPEL_LOGIN)try{Game.load(JSON.parse(LS('arch.g')||'null'))}catch(e){Game.load(null)}
   let signedIn=false,firstSnapRes;const firstSnap=new Promise(r=>firstSnapRes=r);
@@ -360,14 +348,12 @@ const Game=(()=>{
   const updJoin=()=>{$('#joinBtn').textContent=window.ARCHIPEL_LOGIN?'Jouer':(me.cfg?'Reprendre mon île':'Rejoindre le serveur')};
   updJoin();
 
-  /* ---- décor de l'écran d'accueil ---- */
   (()=>{const s=$('#introSea');s.setAttribute('viewBox','-300 -300 600 600');s.setAttribute('preserveAspectRatio','xMidYMid slice');
-    let h=ISL.DEFS+wavesSVG(60,420,3);
+    let h=ISL.DEFS+wavesSVG(48,420,3);
     [[-190,-170,.62],[190,-60,.5],[-120,200,.55],[170,230,.42]].forEach(([x,y,k],i)=>{const c=ISL.random('');c.tm='day';
       h+=`<g transform="translate(${x} ${y}) scale(${k})"><g class="float" style="animation-delay:${-i*1.3}s">${ISL.render(c,{noRipple:true})}</g></g>`});
     s.innerHTML=h})();
 
-  /* ---- liste des îles à afficher ---- */
   function freeSlot(){
     const used=new Set();
     for(const[u,v]of dbIsl)if(u!==myKey())used.add(v.slot);
@@ -384,7 +370,6 @@ const Game=(()=>{
     $('#online').textContent=(peers.size+1)+' en ligne';
   }
 
-  /* ---- base de données (îles persistantes) ---- */
   async function startDb(){
     try{db=await claude.use('db')}catch(e){db=null}
     if(!db||!me.uid){setStatus(!!room,room?'Multijoueur en direct':'Mode solo (non connecté)');firstSnapRes();return}
@@ -401,14 +386,12 @@ const Game=(()=>{
     try{db.collection('islands').onSnapshot(onSnap,()=>setStatus(!!room,'Mode solo (lecture refusée)'))}catch(e){setStatus(!!room,'Mode solo')}
   }
 
-  /* ---- sauvegarde de l'île + état de jeu ---- */
   let lastSave=0,saving=false;
   async function save(force){
     const now=Date.now();if(!me.entered||!me.cfg||(!force&&now-lastSave<8000))return;lastSave=now;
     const g=Game.export();LS('arch.g',JSON.stringify(g));LS('arch.cfg',JSON.stringify(me.cfg));LS('arch.slot',String(me.slot));
     if(db&&me.uid&&!saving){saving=true;try{await db.doc('islands/'+me.uid).set({cfg:me.cfg,slot:me.slot,name:me.name,ts:now,g})}catch(e){}saving=false}
   }
-  /* ---- événements entre joueurs (cadeaux, alliances, défis, raids) ---- */
   let evSub=false;
   function subEvents(){
     if(evSub||!db||!me.uid)return;evSub=true;
@@ -437,9 +420,7 @@ const Game=(()=>{
   addEventListener('visibilitychange',()=>{if(document.hidden){Game.tick();save(true)}});
   addEventListener('pagehide',()=>{Game.tick();save(true)});
   setInterval(()=>{if(me.entered){Game.tick();save()}},20000);
-  setInterval(()=>{if(me.entered)refresh()},3000);
 
-  /* ---- présence & réactions en direct ---- */
   const pubPresence=()=>{
     if(!room||!me.entered)return;
     try{room.presence({sid:me.sid,uid:me.uid||'',name:me.name,h:me.h,tx:me.tx,ty:me.ty,cfg:me.cfg,slot:me.slot})}catch(e){}
@@ -477,13 +458,12 @@ const Game=(()=>{
     startRoom();
   })();
 
-  /* ---- navigation du jeu ---- */
-  function sail(x,y,quiet){me.tx=num(x,6000);me.ty=num(y,6000);World.setBoat('me',{name:me.name,h:me.h,tx:me.tx,ty:me.ty,me:true,uid:myKey()});pubPresence()}
+  function sail(x,y){me.tx=num(x,6000);me.ty=num(y,6000);World.setBoat('me',{name:me.name,h:me.h,tx:me.tx,ty:me.ty,me:true,uid:myKey()});pubPresence()}
   const shore=u=>{const o=World.isl.get(u);return o?[o.x+(Math.random()*40-20),o.y+o.rad+95]:null};
   function enterWorld(first){
     me.entered=true;show('world');
     const since=Game.g.t,r0={...Game.g.res};
-    const p=Game.tick();
+    Game.tick();
     setTimeout(()=>{try{window.UIaway&&UIaway(since,r0)}catch(e){}},1800);
     refresh();subEvents();
     const o=World.isl.get(myKey());
@@ -534,7 +514,6 @@ const Game=(()=>{
   $('#editBtn').onclick=()=>Editor.open(me.cfg,{onBack:()=>show('world'),onPublish:publish});
   $('#homeBtn').onclick=()=>{closeCard();const o=World.isl.get(myKey());if(o){World.focus(o.x,o.y+10,.85);const s=shore(myKey());if(s)sail(s[0],s[1])}};
 
-  /* ---- carte d'île ---- */
   function closeCard(){$('#card').classList.remove('on');World.sel=null}
   $('#cX').onclick=closeCard;
   World.cb.sea=(x,y)=>{closeCard();sail(x,y);World.focus(World.cam.x,World.cam.y)};
@@ -546,7 +525,6 @@ const Game=(()=>{
     const s=shore(u);if(s)sail(s[0],s[1]);
   };
 
-  /* ---- réactions ---- */
   World.cb.visit=b=>toast(`${b.nm||'Un joueur'} visite ton île 👋`);
   Game.hooks.theirCont=u=>{const v=dbIsl.get(u),c=v&&v.raw&&v.raw.cont;return c&&typeof c==='object'?Math.max(0,+c[myKey()]||0):0};
   window.Net={db:()=>db,me,key:myKey,hasDb:()=>!!(db&&me.uid),save,refresh,
@@ -590,7 +568,6 @@ const Chat=(()=>{
   }
   const closeBurger=()=>{const m=$('#burgerMenu');if(m)m.classList.remove('on')};
 
-  /* ---- affichage du chat ---- */
   function renderChat(){
     const L=$('#chatList');if(!L)return;
     const nb=L.scrollHeight-L.scrollTop-L.clientHeight<60;
@@ -645,7 +622,6 @@ const Chat=(()=>{
     const m=e.target.closest('.cm');if(m){exp=exp===m.dataset.i?null:m.dataset.i;renderChat()}
   });
 
-  /* ---- actions + journal de sanctions ---- */
   const ok=p=>p.then(()=>1).catch(()=>{toast('Action refusée par le serveur');return 0});
   function writeLog(type,targetUid,targetName,detail,reason){
     if(!db||myRank()<2)return;
@@ -715,7 +691,6 @@ const Chat=(()=>{
     });
   };
 
-  /* ---- panneau staff ---- */
   const TABS={rep:'🚩 Signalements',pl:'👥 Joueurs',sa:'🔇 Sanctions',lg:'📜 Journal',st:'🛡️ Staff'};
   function renderStaff(){
     const my=myRank();if(!my)return;
@@ -762,7 +737,6 @@ const Chat=(()=>{
     }
   });
 
-  /* ---- abonnements ---- */
   const toMap=(M,snap)=>{M.clear();for(const d of snap.docs){const v=d.data();if(v&&typeof v==='object')M.set(d.id,v)}};
   function roleChanged(){
     const r=myRank()>=2;$('#staffBtn').style.display=r?'':'none';
@@ -800,7 +774,7 @@ const Chat=(()=>{
 /* ===== Archipel – interface de jeu : HUD + tiroir Peuple / Craft / Armée / Diplo ===== */
 (()=>{
   const G=()=>Game.g,R=Game.R,fl=n=>Math.floor(n+1e-6);
-  let rt=0,tab='pop',open=false,busy=false,busyT,armed=null,armT,n=0,tipped=false;
+  let rt=0,tab='pop',open=false,busy=false,busyT,armed=null,armT,n=0;
   const cost=c=>'<span class="cost">'+Object.entries(c).map(([r,v])=>`<span class="${G().res[r]>=v?'':'no'}">${R[r]} ${v}</span>`).join('')+'</span>';
   const ago=ms=>{const m=Math.max(1,Math.ceil(ms/6e4));return m>=60?Math.floor(m/60)+' h '+(m%60)+' min':m+' min'};
   const closeBurger=()=>{const m=$('#burgerMenu');if(m)m.classList.remove('on')};
@@ -821,7 +795,6 @@ const Chat=(()=>{
     $('#resP').innerHTML=['w','s','f'].map(r=>`<span class="${g.res[r]>=cap-1?'full':''}">${R[r]} ${fl(g.res[r])}</span>`).join(' ')+` <span>⭐ ${g.pres}</span>`;
   }
 
-  /* ---- onglets ---- */
   function pop(){
     const g=G();
     const now=Date.now(),bi=(Net.me.cfg||{}).bi||'tropical',bs=Game.BIO[bi];
@@ -925,7 +898,7 @@ const Chat=(()=>{
         Editor.openPlace(Net.me.cfg,k,{
           onCancel:()=>show('world'),
           onPlace:(x,y)=>{show('world');const r=Game.build(k,{x,y});if(r.msg)toast(r.msg);
-            if(r.ok){const o=World.isl.get(Net.key());if(o){World.focus(o.x,o.y+10,1.1);setTimeout(()=>World.fx('✨',o.x+x,o.y+y-30),350)}}hud();Net.save()}});
+            if(r.ok){const o=World.isl.get(Net.key());if(o){World.focus(o.x,o.y+10,1.1);setTimeout(()=>World.fx('✨',o.x+x,o.y+y-30),350)}}hud();Net.save(true)}});
         return}
       case'train':res=Game.train();break;
       case'up':res=Game.upgrade(d.k);break;
@@ -945,10 +918,9 @@ const Chat=(()=>{
         armed=null;res=Game.war(d.u,o.g,Net.defOf(d.u));break}
     }
     if(res&&res.msg)toast(res.msg);
-    hud();render();Net.save();
+    hud();render();Net.save(true);
   });
 
-  /* fermer le tiroir quand on touche la carte + infos sur la fiche d'île */
   const s0=World.cb.sea,i0=World.cb.island;
   World.cb.sea=(x,y)=>{closeBurger();closeDr();s0(x,y)};
   World.cb.island=u=>{closeBurger();closeDr();i0(u);const o=Net.others().find(x=>x.uid===u);if(o&&o.g)$('#cSub').textContent+=` · Niv ${o.g.lvl} · ⭐ ${o.g.pres}`};
@@ -958,11 +930,11 @@ const Chat=(()=>{
     try{Game.tick();hud();if(++rt%5===0)Game.roll();
     if(open&&!busy&&++n%5===0)render()}catch(e){console.error(e);window.dispatchEvent(new ErrorEvent('error',{message:'HUD : '+e.message,filename:'ui.js',lineno:0}))}
   },1000);
-  /* bonus du jour + messages rapides */
-  $('#dailyBtn').onclick=()=>{closeBurger();const r=Game.claimDaily();toast(r.msg);hud();Net.save()};
+
+  $('#dailyBtn').onclick=()=>{closeBurger();const r=Game.claimDaily();toast(r.msg);hud();Net.save(true)};
   $('#quest').onclick=e=>{const t=e.currentTarget.dataset.tab;if(t)openDr(t)};
   $('#resP').onclick=()=>openDr('pop');
-  /* ---- succès et titres ---- */
+
   function achRender(){
     const g=G(),n=Game.ACH.filter(a=>g.ac[a.id]).length,cur=Game.titleOf(g.ti);
     let h=`<div class="box2"><h4>Niveau ${g.lvl} <span class="tag y">${fl(g.xp)}/${Game.need(g.lvl)} XP</span></h4><div class="muted">Titre équipé : <b>${cur?esc(cur):'aucun'}</b> · ${n}/${Game.ACH.length} succès</div>${g.ti?'<div class="acts"><button class="btn sec" data-ti="">Retirer le titre</button></div>':''}</div><div class="box2">`;
@@ -972,8 +944,8 @@ const Chat=(()=>{
   }
   $('#lvl').onclick=()=>{closeBurger();achRender();$('#ach').classList.add('on')};
   $('#achX').onclick=()=>$('#ach').classList.remove('on');
-  $('#achBody').addEventListener('click',e=>{const b=e.target.closest('[data-ti]');if(!b)return;const r=Game.setTitle(b.dataset.ti);if(r.msg)toast(r.msg);achRender();hud();Net.save()});
-  /* ---- résumé à la reconnexion ---- */
+  $('#achBody').addEventListener('click',e=>{const b=e.target.closest('[data-ti]');if(!b)return;const r=Game.setTitle(b.dataset.ti);if(r.msg)toast(r.msg);achRender();hud();Net.save(true)});
+
   window.UIaway=(since,r0)=>{
     const g=G(),now=Date.now(),away=now-since,ev=g.log.filter(l=>l.t>since).slice(0,8);
     const gain=['w','s','f'].map(r=>[r,Math.round(g.res[r]-r0[r])]);
