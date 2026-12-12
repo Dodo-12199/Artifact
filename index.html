@@ -177,6 +177,7 @@ input[type=range]{flex:1;accent-color:var(--acc);height:28px;touch-action:pan-y}
 #staff .tabs button{font-size:12.5px}
 #wtop .pill{white-space:nowrap;padding:8px 11px;font-size:13px}#wtop .ico{width:38px;height:38px;font-size:16px}#wtop>div{gap:6px!important}
 .cm .rb.modt{background:#0fb9d0}.cm .rb.guide{background:#1f8b4c}.cm .rb.guidet{background:#2fbf6e}
+.ae{font-size:26px;width:38px;text-align:center;flex:none}#ach,#away{z-index:13}#ach .box2,#away .box2{margin-bottom:10px}
 </style>
 </head>
 <body>
@@ -252,8 +253,12 @@ addEventListener('unhandledrejection',e=>{const r=e.reason;if(r&&/permission|PER
 <p><b>⭐ Tu montes de niveau.</b> Produire et construire donne de l'XP. Chaque niveau débloque des décors, la caserne, les navires…</p>
 <p><b>🌍 Tu rencontres les autres.</b> Cadeaux, alliances, défis de 24 h. Les guerres ne s'ouvrent qu'au niveau 6 : avant, personne ne peut t'attaquer.</p>
 <p><b>🎯 Suis l'objectif</b> affiché en haut : il te guide pas à pas.</p>
+<p><b>🏅 Succès et titres.</b> Touche ton niveau (en haut à gauche) pour voir tes succès et choisir un titre affiché sous ton nom.</p>
+<p><b>⬆️ Améliore tes bâtiments</b> jusqu'au niveau 3 dans le menu 🏘️ : ils deviennent plus efficaces.</p>
 <p class="muted">Ton ID joueur : <span id="myId" style="user-select:text;-webkit-user-select:text;word-break:break-all"></span></p><button class="btn pri" id="howOk">C'est parti !</button><button class="btn sec" id="logoutBtn" style="display:none">Changer de compte</button></div></div>
 <div id="staff" class="ov"><div class="glass hbox"><h2>🛡️ Staff</h2><div class="tabs" id="stTabs"></div><div id="stBody"></div><button class="btn sec" id="stX">Fermer</button></div></div>
+<div id="ach" class="ov"><div class="glass hbox"><h2>🏅 Succès et titres</h2><div id="achBody"></div><button class="btn pri" id="achX">Fermer</button></div></div>
+<div id="away" class="ov"><div class="glass hbox"><h2>🌅 Pendant ton absence</h2><div id="awayBody"></div><button class="btn pri" id="awayX">C'est reparti !</button></div></div>
 <div id="toast" class="glass"></div>
 
 <script>
@@ -355,8 +360,8 @@ window.ARCHIPEL_FIREBASE = {
   }};
 })();
 </script>
-<script src="archipel-1.js?v=9"></script>
-<script src="archipel-2.js?v=9"></script>
+<script src="archipel-1.js?v=10"></script>
+<script src="archipel-2.js?v=10"></script>
 <script>
 addEventListener('load',()=>setTimeout(()=>{if(!window.__A1||!window.__A2){const d=document.createElement('div');d.style.cssText='position:fixed;left:8px;right:8px;top:8px;z-index:99;background:#7a1d12;color:#fff;font:700 13px/1.35 system-ui;padding:10px 12px;border-radius:10px';d.textContent='⚠️ Fichier manquant ou incomplet : '+(!window.__A1?'archipel-1.js ':'')+(!window.__A2?'archipel-2.js':'')+' (recharge, ou renvoie ces fichiers sur GitHub)';document.body.appendChild(d)}},1500))
 </script>
