@@ -504,7 +504,7 @@ const Game=(()=>{
 
 /* ===== Archipel – chat général + staff (rôles, mute, ban, signalements) ===== */
 const Chat=(()=>{
-  const RANK={owner:6,admin:5,mod:4,modt:3,guide:2,guidet:1},LBL={owner:'Fonda',admin:'Admin',mod:'Modo',modt:'Modo test',guide:'Guide',guidet:'Guide test'},ICO={owner:'👑',admin:'🛡️',mod:'🔨',modt:'🔧',guide:'🧭',guidet:'🧭'},ORDER=['admin','mod','modt','guide','guidet'];
+  const RANK={owner:6,admin:5,mod:4,modt:3,guide:2,guidet:1},LBL={owner:'Fondateur',admin:'Administrateur',mod:'Modérateur',modt:'Modérateur test',guide:'Guide',guidet:'Guide test'},ICO={owner:'👑',admin:'🛠️',mod:'📘',modt:'⚒️',guide:'📗',guidet:'📗'},ORDER=['admin','mod','modt','guide','guidet'];
   const staff=new Map(),mutes=new Map(),bans=new Map(),reports=new Map();
   let db=null,msgs=[],open=false,unread=0,lastSeen=0,firstChat=true,exp=null,lastSend=0,repSub=false,stTab='rep',tick=0;
   const uid=()=>Net.me.uid,now=()=>Date.now();
