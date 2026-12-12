@@ -208,6 +208,8 @@ input[type=range]{flex:1;accent-color:var(--acc);height:28px;touch-action:pan-y}
 .chips .chip{padding:8px 12px;font-size:13px}
 #sanc{z-index:60}
 #chatNote{display:none;margin:8px 2px 0}
+#chat .dh .tabs{flex:1}#chat .dh .tabs button{font-size:13px}#chatTabs.dmh{flex:1;display:flex;align-items:center}
+#chatList .prow{margin-bottom:0}
 </style>
 </head>
 <body>
@@ -286,7 +288,7 @@ addEventListener('unhandledrejection',e=>{const r=e.reason;if(r&&/permission|PER
   <div class="hud" id="wstat"><div class="pill glass" id="lvl"><b id="lvN">Niv 1</b><div class="xp"><i id="xpB"></i></div></div><div class="pill glass" id="resP"></div><button class="pill glass" id="quest"></button></div>
   <div id="card" class="glass"><div style="font-size:30px">🏝️</div><div><b id="cName"></b><small id="cSub"></small></div><button class="ico x" id="cX" style="width:36px;height:36px;font-size:15px">✕</button></div>
   <div class="hud" id="wbot"><button class="ico" id="cityBtn" title="Ma cité">🏘️</button><div id="react" class="glass"></div><button class="ico" id="dipBtn" title="Diplomatie">🌍</button></div>
-  <div id="chat" class="glass"><div class="dh"><b>💬 Chat général</b><button class="ico x" id="chatX" style="width:36px;height:36px;font-size:15px;margin-left:auto">✕</button></div><div id="chatList"></div><div id="chatNote" class="muted"></div><div class="sayrow"><input id="chatIn" maxlength="120" placeholder="Écrire un message…" autocomplete="off"><button class="btn pri sm" id="chatGo">Envoyer</button></div></div>
+  <div id="chat" class="glass"><div class="dh"><div class="tabs" id="chatTabs"></div><button class="ico x" id="chatX" style="width:36px;height:36px;font-size:15px;margin-left:auto">✕</button></div><div id="chatList"></div><div id="chatNote" class="muted"></div><div class="sayrow"><input id="chatIn" maxlength="120" placeholder="Écrire un message…" autocomplete="off"><button class="btn pri sm" id="chatGo">Envoyer</button></div></div>
   <div id="dr" class="glass"><div class="dh"><div class="tabs" id="dtabs"><button data-t="pop" class="on">👥 Habitants</button><button data-t="craft">🔨 Construire</button><button data-t="army">⚔️ Armée</button><button data-t="dip">🌍 Îles</button></div><button class="ico x" id="drX" style="width:36px;height:36px;font-size:15px;flex:none">✕</button></div><div id="dbody"></div></div>
 </section>
 <div id="how" class="ov"><div class="glass hbox"><h2>Comment jouer ?</h2>
@@ -296,12 +298,14 @@ addEventListener('unhandledrejection',e=>{const r=e.reason;if(r&&/permission|PER
 <p><b>🌍 Tu rencontres les autres.</b> Cadeaux, alliances, défis de 24 h. Les guerres ne s'ouvrent qu'au niveau 6 : avant, personne ne peut t'attaquer.</p>
 <p><b>🎯 Suis l'objectif</b> affiché en haut : il te guide pas à pas.</p>
 <p><b>🏅 Succès et titres.</b> Touche ton niveau (en haut à gauche) pour voir tes succès et choisir un titre affiché sous ton nom.</p>
+<p><b>✉️ Messages privés.</b> Dans 💬, onglet « Privés », ou touche un message puis « ✉️ Écrire ».</p>
 <p><b>🏝️ Conquiers des îlots.</b> Autour de ton île, de petits îlots t'attendent (menu ⚔️ Armée). Chacun conquis donne +2 habitants max et +15 % d'une ressource.</p>
 <p><b>⬆️ Améliore tes bâtiments</b> jusqu'au niveau 3 dans le menu 🏘️ : ils deviennent plus efficaces.</p>
 <p class="muted">Ton ID joueur : <span id="myId" style="user-select:text;-webkit-user-select:text;word-break:break-all"></span></p><button class="btn pri" id="howOk">C'est parti !</button></div></div>
 <div id="patch" class="ov"><div class="glass hbox"><h2>📋 Nouveautés</h2>
 <div class="box2"><h4>Interface &amp; navigation</h4><div class="muted">• Menu ☰ regroupant les options pour garder l'écran clair.<br>• Amélioration de l'affichage sur mobile.</div></div>
 <div class="box2"><h4>Jeu &amp; confort</h4><div class="muted">• Rééquilibrage progressif et amélioration des menus.<br>• Corrections de petits bugs d'affichage et de stabilité.</div></div>
+<div class="box2"><h4>✉️ Messages privés</h4><div class="muted">• Onglet « Privés » dans le chat, avec pastille de messages non lus.<br>• Tu peux signaler un message privé reçu.</div></div>
 <div class="box2"><h4>🏝️ Îlots à conquérir</h4><div class="muted">• 6 petits îlots autour de ton île, à conquérir avec ton armée.<br>• Chaque îlot : +2 habitants max et +15 % d'une ressource.<br>• Panneau staff refait : recherche de pseudo, sanctions avec motif.</div></div>
 <button class="btn pri" id="patchX">Fermer</button></div></div>
 <div id="staff" class="ov"><div class="glass hbox stbox"><div class="sth"><h2>🛡️ Staff</h2><button class="ico" id="stX" style="width:38px;height:38px;font-size:16px">✕</button></div><div class="tabs" id="stTabs"></div><div id="stBody"></div><div id="stSheet"></div></div></div>
@@ -409,8 +413,8 @@ window.ARCHIPEL_FIREBASE = {
   }};
 })();
 </script>
-<script src="archipel-1.js?v=15"></script>
-<script src="archipel-2.js?v=15"></script>
+<script src="archipel-1.js?v=16"></script>
+<script src="archipel-2.js?v=16"></script>
 <script>
 addEventListener('load',()=>setTimeout(()=>{if(!window.__A1||!window.__A2){const d=document.createElement('div');d.style.cssText='position:fixed;left:8px;right:8px;top:8px;z-index:99;background:#7a1d12;color:#fff;font:700 13px/1.35 system-ui;padding:10px 12px;border-radius:10px';d.textContent='⚠️ Fichier manquant ou incomplet : '+(!window.__A1?'archipel-1.js ':'')+(!window.__A2?'archipel-2.js':'')+' (recharge, ou renvoie ces fichiers sur GitHub)';document.body.appendChild(d)}},1500))
 </script>
