@@ -329,11 +329,22 @@ const World=(()=>{
     mountVil(o);
   }
 
+  const SATA=[30,90,150,210,270,330];
+  function satBuild(d,o){
+    o.sats=[];let h='';
+    for(const s of d.sat||[]){
+      const a=SATA[s.i]*Math.PI/180,dx=Math.cos(a)*250,dy=Math.sin(a)*225;
+      if(d.me)o.sats.push({i:s.i,x:o.x+dx,y:o.y+dy});
+      h+=`<g class="sat" opacity="${s.st==='lock'?.5:1}" pointer-events="none"><g transform="translate(${dx.toFixed(1)} ${dy.toFixed(1)}) scale(.6)">${ISL.render(s.cfg,{noRipple:true})}</g><text x="${dx.toFixed(1)}" y="${(dy+64).toFixed(1)}" text-anchor="middle" font-weight="800" font-size="13" fill="#fff" stroke="rgba(8,50,80,.55)" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round">${esc(s.lb)}</text></g>`;
+    }
+    return h;
+  }
+  function hitSat(x,y){for(const o of isl.values())if(o.me&&o.sats)for(const s of o.sats)if(Math.hypot(x-s.x,y-s.y)<48)return s.i;return null}
   function setIslands(list){
     const seen=new Set();
     for(const d of list){
       seen.add(d.uid);
-      const visKey=JSON.stringify(d.cfg)+'|'+d.slot+'|'+d.owner+'|'+(d.ti||'');
+      const visKey=JSON.stringify(d.cfg)+'|'+d.slot+'|'+d.owner+'|'+(d.ti||'')+'|'+(d.sat||[]).map(s=>s.i+s.st).join();
       let o=isl.get(d.uid);
       if(!o){
         o={g:document.createElementNS(NS,'g'),visKey:'',online:null};
@@ -343,7 +354,7 @@ const World=(()=>{
         o.visKey=visKey;o.cfg=d.cfg;o.slot=d.slot;[o.x,o.y]=slotPos(d.slot);o.owner=d.owner;o.me=d.me;o.rad=d.cfg.sz*1.3;o.vsig=null;o.vn=null;
         if(o.vil)for(const v of o.vil){[v.x,v.y]=ISL.clampIn(d.cfg,v.x,v.y);v.tx=null}
         o.g.setAttribute('transform',`translate(${o.x.toFixed(1)} ${o.y.toFixed(1)})`);
-        o.g.innerHTML=`<g class="body">${ISL.render(d.cfg,{noRipple:false})}</g><g class="lab" transform="translate(0 ${o.rad+30})" pointer-events="none"><text class="nm" text-anchor="middle" font-weight="900" font-size="22" fill="#fff" stroke="rgba(8,50,80,.55)" stroke-width="5" paint-order="stroke" stroke-linejoin="round"></text><text class="vs" y="42" text-anchor="middle" font-weight="800" font-size="14" fill="#fff" stroke="rgba(8,50,80,.5)" stroke-width="4" paint-order="stroke"></text><text class="ow" y="20" text-anchor="middle" font-weight="800" font-size="14" fill="#fff" opacity=".85" stroke="rgba(8,50,80,.5)" stroke-width="4" paint-order="stroke"></text><circle class="on" cx="0" cy="-34" r="6" fill="#2fbf8a" stroke="#fff" stroke-width="2.5" display="none"/></g>`;
+        o.g.innerHTML=`<g class="body">${ISL.render(d.cfg,{noRipple:false})}</g>${satBuild(d,o)}<g class="lab" transform="translate(0 ${o.rad+30})" pointer-events="none"><text class="nm" text-anchor="middle" font-weight="900" font-size="22" fill="#fff" stroke="rgba(8,50,80,.55)" stroke-width="5" paint-order="stroke" stroke-linejoin="round"></text><text class="vs" y="42" text-anchor="middle" font-weight="800" font-size="14" fill="#fff" stroke="rgba(8,50,80,.5)" stroke-width="4" paint-order="stroke"></text><text class="ow" y="20" text-anchor="middle" font-weight="800" font-size="14" fill="#fff" opacity=".85" stroke="rgba(8,50,80,.5)" stroke-width="4" paint-order="stroke"></text><circle class="on" cx="0" cy="-34" r="6" fill="#2fbf8a" stroke="#fff" stroke-width="2.5" display="none"/></g>`;
         o.lab=o.g.querySelector('.lab');
         o.vsEl=o.lab.querySelector('.vs');
         o.onEl=o.lab.querySelector('.on');
@@ -425,8 +436,8 @@ const World=(()=>{
     ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=0;
     if(!ptrs.size){drag=false;svg.style.cursor='grab';
       if(down&&down.moved<9&&performance.now()-down.t<400){
-        const[x,y]=toWorld(e.clientX,e.clientY),u=hitIsland(x,y);
-        if(u){sel=u;cb.island&&cb.island(u)}else{sel=null;cb.sea&&cb.sea(x,y)}}
+        const[x,y]=toWorld(e.clientX,e.clientY),u=hitIsland(x,y),si=u?null:hitSat(x,y);
+        if(si!=null){cb.islet&&cb.islet(si)}else if(u){sel=u;cb.island&&cb.island(u)}else{sel=null;cb.sea&&cb.sea(x,y)}}
       down=null}
   };
   svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',up);
