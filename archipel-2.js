@@ -541,15 +541,17 @@ const Game=(()=>{
   });
 })();
 
-/* ===== Archipel – chat général + staff (rôles, mute, ban, signalements, motif, journal) ===== */
+/* ===== Archipel – chat général + staff (rôles, sanctions avec motif, recherche de pseudo, journal) ===== */
 const Chat=(()=>{
   const RANK={owner:6,admin:5,mod:4,modt:3,guide:2,guidet:1},LBL={owner:'Fondateur',admin:'Administrateur',mod:'Modérateur',modt:'Modérateur test',guide:'Guide',guidet:'Guide test'},ICO={owner:'👑',admin:'🛠️',mod:'📘',modt:'⚒️',guide:'📗',guidet:'📗'},ORDER=['admin','mod','modt','guide','guidet'];
+  const RS=['Spam','Insultes','Pub / liens','Harcèlement','Contenu inapproprié','Triche / abus'];
+  const MD=[['10 min',6e5],['1 h',36e5],['6 h',216e5],['24 h',864e5]],BD=[['1 jour',864e5],['7 jours',6048e5],['30 jours',2592e6],['Définitif',0]];
+  const LOGT={mute:'🔇 Mute',unmute:'🔊 Fin de mute',ban:'⛔ Ban',unban:'✅ Déban',del_msg:'🗑️ Message supprimé',role:'🛡️ Rôle',role_rm:'🛡️ Rôle retiré',clear_chat:'🧹 Chat vidé'};
   const staff=new Map(),mutes=new Map(),bans=new Map(),reports=new Map(),logs=[];
-  let db=null,msgs=[],open=false,unread=0,lastSeen=0,firstChat=true,exp=null,lastSend=0,repSub=false,logSub=false,stTab='rep',tick=0,confirmClear=false,clearT=null;
+  let db=null,msgs=[],open=false,unread=0,lastSeen=0,firstChat=true,exp=null,lastSend=0,repSub=false,logSub=false,stTab='rep',shownTab='',stQ='',tick=0,confirmClear=false,clearT=null,sheet=null,rep=null,sancKind='',hadMute=false,hadBan=false;
   const uid=()=>Net.me.uid,now=()=>Date.now();
   const rank=u=>{const s=staff.get(u);return s&&RANK[s.r]||0};
   const myRank=()=>rank(uid());
-  const myRole=()=>{const s=staff.get(uid());return s&&RANK[s.r]?s.r:null};
   const active=m=>m&&(!m.until||m.until>now());
   const muteOf=u=>{const m=mutes.get(u);return m&&m.until>now()?m:null};
   const banOf=u=>{const m=bans.get(u);return active(m)?m:null};
@@ -558,16 +560,16 @@ const Chat=(()=>{
   const canBan=t=>myRank()>=5&&rank(t)<myRank()&&t!==uid();
   const dur=ms=>{const m=Math.max(1,Math.ceil(ms/6e4));return m>=1440?Math.round(m/1440)+' j':m>=60?Math.round(m/60)+' h':m+' min'};
   const hm=ts=>{const d=new Date(ts);return d.getHours()+':'+String(d.getMinutes()).padStart(2,'0')};
+  const ago=ts=>{const s=Math.max(0,(now()-ts)/1000|0);return s<60?"à l'instant":s<3600?'il y a '+Math.floor(s/60)+' min':s<86400?'il y a '+Math.floor(s/3600)+' h':'il y a '+Math.floor(s/86400)+' j'};
   const clean=t=>String(t||'').replace(/[<>]/g,'').replace(/\s+/g,' ').trim().slice(0,120);
   const cleanReason=(r,fb='Aucun motif précisé')=>String(r||'').replace(/[<>]/g,'').replace(/\s+/g,' ').trim().slice(0,80)||fb;
+  const norm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
   const name=u=>{const m=msgs.find(x=>x.u===u);if(m)return m.n;const o=Net.others().find(x=>x.uid===u);return o?o.name:(staff.get(u)||{}).n||'?'};
-  function askReason(targetName,actionLabel,defaultVal=''){
-    const raw=prompt(`${actionLabel} — ${targetName}\nMotif (optionnel) :`,defaultVal);
-    if(raw===null)return null;
-    return cleanReason(raw);
-  }
+  const players=()=>{const m=new Map();for(const o of Net.others())m.set(o.uid,{uid:o.uid,name:o.name||'?',lvl:o.g?o.g.lvl:1});for(const x of msgs)if(x.u&&x.u!==uid()&&!m.has(x.u))m.set(x.u,{uid:x.u,name:x.n,lvl:0});return m};
+  const stOn=()=>$('#staff').classList.contains('on');
   const closeBurger=()=>{const m=$('#burgerMenu');if(m)m.classList.remove('on')};
 
+  /* ---------- chat ---------- */
   function renderChat(){
     const L=$('#chatList');if(!L)return;
     const nb=L.scrollHeight-L.scrollTop-L.clientHeight<60;
@@ -578,8 +580,7 @@ const Chat=(()=>{
         if(!mine)a+=`<button class="btn sec" data-c="rep" data-i="${m.id}">🚩 Signaler</button>`;
         if(canDel()){
           a+=`<button class="btn sec" data-c="del" data-i="${m.id}">🗑️ Supprimer</button>`;
-          if(canMute(m.u))a+=['10 min|600000','1 h|3600000','24 h|86400000'].filter(x=>+x.split('|')[1]<=maxMute()).map(x=>{const[l,v]=x.split('|');return`<button class="btn sec" data-c="mute" data-u="${esc(m.u)}" data-d="${v}">🔇 ${l}</button>`}).join('');
-          if(canBan(m.u))a+=`<button class="btn sec" data-c="ban" data-u="${esc(m.u)}" data-d="86400000">⛔ Ban 24 h</button>`;
+          if(!mine&&(canMute(m.u)||canBan(m.u)))a+=`<button class="btn sec" data-c="sanc" data-u="${esc(m.u)}">🔨 Sanctionner</button>`;
         }
       }
       return`<div class="cm${mine?' me':''}" data-i="${m.id}">${badge(m.u)}<b>${esc(m.n)}</b><span class="tm">${hm(m.ts)}</span><div>${esc(m.t)}</div>${a?`<div class="acts">${a}</div>`:''}</div>`}).join(''):'<div class="muted" style="text-align:center;margin-top:20px">Aucun message. Dis bonjour 👋</div>';
@@ -587,10 +588,11 @@ const Chat=(()=>{
     inputState();
   }
   function inputState(){
-    const i=$('#chatIn'),g=$('#chatGo'),m=muteOf(uid());
+    const i=$('#chatIn'),g=$('#chatGo'),n=$('#chatNote'),m=muteOf(uid());
     if(!i)return;
     i.disabled=g.disabled=!!m;
-    i.placeholder=m?`🔇 Tu es muet encore ${dur(m.until-now())}${m.reason?` · ${m.reason}`:''}`:'Écrire un message…';
+    i.placeholder=m?'🔇 Tu es muet':'Écrire un message…';
+    if(n){n.style.display=m?'block':'none';if(m)n.textContent=`🔇 Muet encore ${dur(m.until-now())} · Motif : ${m.reason||'Aucun motif précisé'}${m.bn?' · par '+m.bn:''}`}
   }
   function badgeUpd(){const b=$('#chatBadge');b.textContent=unread>9?'9+':unread;b.classList.toggle('on',unread>0&&!open)}
   function staffBadgeUpd(){
@@ -614,72 +616,57 @@ const Chat=(()=>{
   $('#chatList').addEventListener('click',e=>{
     const b=e.target.closest('[data-c]');
     if(b){const c=b.dataset.c,d=b.dataset;
-      if(c==='rep'){const m=msgs.find(x=>x.id===d.i);if(m){report(m);exp=null}}
+      if(c==='rep'){const m=msgs.find(x=>x.id===d.i);if(m)reportDlg(m);exp=null}
       else if(c==='del'){delMsg(d.i);exp=null}
-      else if(c==='mute'){mute(d.u,+d.d);exp=null}
-      else if(c==='ban'){ban(d.u,+d.d);exp=null}
+      else if(c==='sanc'){exp=null;openStaffSheet(d.u)}
       renderChat();return}
     const m=e.target.closest('.cm');if(m){exp=exp===m.dataset.i?null:m.dataset.i;renderChat()}
   });
 
+  /* ---------- actions ---------- */
   const ok=p=>p.then(()=>1).catch(()=>{toast('Action refusée par le serveur');return 0});
   function writeLog(type,targetUid,targetName,detail,reason){
     if(!db||myRank()<2)return;
     const id=now().toString(36)+Math.random().toString(36).slice(2,6);
     db.doc('staff_logs/'+id).set({by:uid(),bn:Net.me.name||'Staff',type,tu:targetUid||'',tn:targetName||'',detail:detail||'',reason:reason||'',ts:now()}).catch(()=>{});
   }
-  function report(m){
-    const rsn=askReason(m.n,'Signaler le message','');
-    if(rsn===null)return;
-    const finalReason=rsn==='Aucun motif précisé'?'Message signalé':rsn;
-    ok(db.doc('reports/'+now().toString(36)+Math.random().toString(36).slice(2,5)).set({from:uid(),fn:Net.me.name,tu:m.u,tn:m.n,mid:m.id,t:m.t,reason:finalReason,ts:now()})).then(r=>r&&toast('Signalement envoyé au staff 🚩'))}
+  function sendReport(m,reason){
+    ok(db.doc('reports/'+now().toString(36)+Math.random().toString(36).slice(2,5)).set({from:uid(),fn:Net.me.name,tu:m.u,tn:m.n,mid:m.id,t:m.t,reason:cleanReason(reason,'Message signalé'),ts:now()})).then(r=>r&&toast('Signalement envoyé au staff 🚩'))}
   const delMsg=id=>{
     const m=msgs.find(x=>x.id===id);
     ok(db.doc('chat/main/'+id).delete()).then(r=>{
       if(r)writeLog('del_msg',m?m.u:'',m?m.n:'Message',m?`« ${m.t} »`:id,'Modération du chat');
     });
   };
-  const mute=(u,ms,presetReason='')=>{
-    if(!canMute(u)||ms>maxMute())return;
-    const tn=name(u),dTxt=dur(ms),rsn=askReason(tn,`Mute (${dTxt})`,presetReason);
-    if(rsn===null)return;
-    ok(db.doc('mutes/'+u).set({until:now()+ms,by:uid(),bn:Net.me.name,n:tn,reason:rsn})).then(r=>{
-      if(r){writeLog('mute',u,tn,dTxt,rsn);toast(`🔇 ${tn} est muet (${dTxt}) · ${rsn}`)}
-    });
+  const mute=(u,ms,rsn)=>{
+    if(!canMute(u)||ms>maxMute())return Promise.resolve(0);
+    const tn=name(u),dTxt=dur(ms);
+    return ok(db.doc('mutes/'+u).set({until:now()+ms,by:uid(),bn:Net.me.name,n:tn,reason:rsn,ts:now()})).then(r=>{
+      if(r){writeLog('mute',u,tn,dTxt,rsn);toast(`🔇 ${tn} est muet (${dTxt})`)}return r});
   };
   const unmute=u=>{
     const tn=name(u);
-    ok(db.doc('mutes/'+u).delete()).then(r=>{
-      if(r){writeLog('unmute',u,tn,'Parole rendue','Sanction levée');toast(`🔊 Parole rendue à ${tn}`)}
-    });
+    ok(db.doc('mutes/'+u).delete()).then(r=>{if(r){writeLog('unmute',u,tn,'Parole rendue','Sanction levée');toast(`🔊 Parole rendue à ${tn}`)}});
   };
-  const ban=(u,ms,presetReason='')=>{
-    if(!canBan(u))return;
-    const tn=name(u),dTxt=ms?dur(ms):'définitif',rsn=askReason(tn,`Ban (${dTxt})`,presetReason);
-    if(rsn===null)return;
-    ok(db.doc('bans/'+u).set({until:ms?now()+ms:0,by:uid(),bn:Net.me.name,n:tn,reason:rsn})).then(r=>{
-      if(r){writeLog('ban',u,tn,dTxt,rsn);toast(`⛔ ${tn} est banni (${dTxt}) · ${rsn}`)}
-    });
+  const ban=(u,ms,rsn)=>{
+    if(!canBan(u))return Promise.resolve(0);
+    const tn=name(u),dTxt=ms?dur(ms):'définitif';
+    return ok(db.doc('bans/'+u).set({until:ms?now()+ms:0,by:uid(),bn:Net.me.name,n:tn,reason:rsn,ts:now()})).then(r=>{
+      if(r){writeLog('ban',u,tn,dTxt,rsn);toast(`⛔ ${tn} est banni (${dTxt})`)}return r});
   };
   const unban=u=>{
     const tn=name(u);
-    ok(db.doc('bans/'+u).delete()).then(r=>{
-      if(r){writeLog('unban',u,tn,'Ban levé','Sanction levée');toast(`✅ ${tn} débanni`)}
-    });
+    ok(db.doc('bans/'+u).delete()).then(r=>{if(r){writeLog('unban',u,tn,'Ban levé','Sanction levée');toast(`✅ ${tn} débanni`)}});
   };
   function setRole(u,r){
     const my=myRank();if(u===uid())return;
     const tn=name(u);
     if(r){
       if(!(my>=5&&rank(u)<my&&RANK[r]<my&&r!=='owner'))return toast('Pas autorisé');
-      ok(db.doc('staff/'+u).set({r,n:tn})).then(x=>{
-        if(x){writeLog('role',u,tn,`Rôle → ${LBL[r]}`,'Attribution de rôle');toast(`${tn} → ${LBL[r]}`)}
-      });
+      ok(db.doc('staff/'+u).set({r,n:tn})).then(x=>{if(x){writeLog('role',u,tn,`Rôle → ${LBL[r]}`,'Attribution de rôle');toast(`${tn} → ${LBL[r]}`)}});
     }else{
       if(!(my>=5&&rank(u)<my))return toast('Pas autorisé');
-      ok(db.doc('staff/'+u).delete()).then(x=>{
-        if(x){writeLog('role_rm',u,tn,'Rôle retiré','Retrait de rôle');toast(`Rôle retiré à ${tn}`)}
-      });
+      ok(db.doc('staff/'+u).delete()).then(x=>{if(x){writeLog('role_rm',u,tn,'Rôle retiré','Retrait de rôle');toast(`Rôle retiré à ${tn}`)}});
     }
   }
   const clearChat=()=>{
@@ -691,72 +678,169 @@ const Chat=(()=>{
     });
   };
 
-  const TABS={rep:'🚩 Signalements',pl:'👥 Joueurs',sa:'🔇 Sanctions',lg:'📜 Journal',st:'🛡️ Staff'};
-  function renderStaff(){
-    const my=myRank();if(!my)return;
-    $('#stTabs').innerHTML=Object.entries(TABS).map(([k,v])=>{
-      const extra=k==='rep'&&reports.size?` (${reports.size})`:'';
-      return`<button data-t="${k}" class="${k===stTab?'on':''}">${v}${extra}</button>`;
-    }).join('');
-    let h='';
+  /* ---------- fenêtre joueur (sanction avec motif) ---------- */
+  const opts=m=>m==='mute'?MD.filter(x=>x[1]<=maxMute()):BD;
+  function openStaffSheet(u,reason){
+    if(!myRank())return;
+    $('#staff').classList.add('on');renderStaff();
+    sheet={u,mode:null,du:0,reason:reason||'',ctx:reason||''};
+    sheetRender();$('#stSheet').classList.add('on');
+  }
+  function closeSheet(){sheet=null;$('#stSheet').classList.remove('on')}
+  function sheetOk(){return!!sheet&&cleanReason(sheet.reason,'').length>=3}
+  function sheetRender(){
+    const s=sheet;if(!s)return;
+    const u=s.u,p=players().get(u)||{name:name(u),lvl:0},my=myRank(),rk=rank(u),mu=muteOf(u),bn=banOf(u);
+    let h=`<div class="shh"><button class="ico" data-s="back" style="width:38px;height:38px;font-size:18px">‹</button><div class="sht">${badge(u)}<b>${esc(p.name)}</b>${p.lvl?`<span class="tag">Niv ${p.lvl}</span>`:''}</div></div>`;
+    if(s.mode==='mute'||s.mode==='ban'){
+      const o=opts(s.mode),isB=s.mode==='ban';
+      h+=`<div class="box2"><h4>${isB?'⛔ Bannir':'🔇 Rendre muet'}</h4><div class="lab">Durée</div><div class="chips">${o.map((x,i)=>`<button class="chip${i===s.du?' on':''}" data-s="du" data-i="${i}">${x[0]}</button>`).join('')}</div><div class="lab">Motif <span style="font-weight:700">· le joueur le verra</span></div><div class="chips">${RS.map(r=>`<button class="chip${s.reason===r?' on':''}" data-s="rs" data-r="${esc(r)}">${r}</button>`).join('')}</div><input id="stReason" maxlength="80" placeholder="Ou écris ton motif…" autocomplete="off" value="${esc(s.reason)}"><div class="muted" id="stPrev"></div><div class="acts"><button class="btn sec" data-s="cancel">Annuler</button><button class="btn pri" id="stGo" data-s="go"${sheetOk()?'':' disabled'}>Confirmer</button></div></div>`;
+    }else if(s.mode==='role'){
+      const mine=my>=6?ORDER:my>=5?ORDER.slice(1):[],cur=(staff.get(u)||{}).r;
+      h+=`<div class="box2"><h4>🛡️ Rôle</h4><div class="acts">${mine.filter(r=>RANK[r]<my&&r!==cur).map(r=>`<button class="btn sec" data-s="role" data-r="${r}">→ ${ICO[r]} ${LBL[r]}</button>`).join('')}${rk>0?'<button class="btn sec" data-s="role" data-r="">Retirer le rôle</button>':''}</div></div><div class="acts"><button class="btn sec" data-s="cancel">Retour</button></div>`;
+    }else{
+      if(mu)h+=`<div class="box2"><h4>🔇 Muet <span class="tag y" data-until="${mu.until}">${dur(mu.until-now())}</span></h4><div class="muted">Motif : <b>${esc(mu.reason||'Aucun motif précisé')}</b> · par ${esc(mu.bn||'?')}</div>${canMute(u)?`<div class="acts"><button class="btn sec" data-s="unmute" data-u="${esc(u)}">🔊 Rendre la parole</button></div>`:''}</div>`;
+      if(bn)h+=`<div class="box2"><h4>⛔ Banni <span class="tag r" data-until="${bn.until||0}">${bn.until?dur(bn.until-now()):'définitif'}</span></h4><div class="muted">Motif : <b>${esc(bn.reason||'Aucun motif précisé')}</b> · par ${esc(bn.bn||'?')}</div>${canBan(u)?`<div class="acts"><button class="btn sec" data-s="unban" data-u="${esc(u)}">✅ Débannir</button></div>`:''}</div>`;
+      const a=[];
+      if(canMute(u)&&!mu)a.push('<button class="btn sec" data-s="mode" data-m="mute">🔇 Rendre muet</button>');
+      if(canBan(u)&&!bn)a.push('<button class="btn sec" data-s="mode" data-m="ban">⛔ Bannir</button>');
+      if(my>=5&&rk<my)a.push('<button class="btn sec" data-s="mode" data-m="role">🛡️ Rôle</button>');
+      h+=a.length?`<div class="acts big">${a.join('')}</div>`:'<div class="muted">Aucune action possible sur ce joueur avec ton rôle.</div>';
+      const hl=logs.filter(l=>l.tu===u).sort((x,y)=>y.ts-x.ts).slice(0,5);
+      h+=`<div class="box2" style="margin-top:12px"><h4>Historique</h4>${hl.length?hl.map(l=>`<div class="logl">${LOGT[l.type]||esc(l.type)} · ${esc(l.detail||'')}<div class="muted">${esc(l.reason||'')} · par ${esc(l.bn||'?')} · ${ago(l.ts)}</div></div>`).join(''):'<div class="muted">Rien à signaler.</div>'}</div>`;
+    }
+    $('#stSheet').innerHTML=h;prevUpd();
+  }
+  function prevUpd(){
+    const s=sheet,p=$('#stPrev'),g=$('#stGo');if(!s||!p)return;
+    const o=opts(s.mode)[s.du];
+    p.textContent=sheetOk()?`Le joueur verra : « ${s.mode==='ban'?'Banni':'Muet'} ${o&&o[1]?'· '+o[0]:s.mode==='ban'?'· définitif':''} — ${cleanReason(s.reason)} »`:'Choisis ou écris un motif (3 lettres minimum).';
+    if(g)g.disabled=!sheetOk();
+  }
+  $('#stSheet').addEventListener('input',e=>{if(e.target.id==='stReason'&&sheet){sheet.reason=e.target.value;prevUpd()}});
+  $('#stSheet').addEventListener('click',e=>{
+    const b=e.target.closest('[data-s]');if(!b||!sheet)return;const a=b.dataset.s,d=b.dataset,s=sheet;
+    if(a==='back'){if(s.mode){s.mode=null;sheetRender()}else{closeSheet();renderStaff()}}
+    else if(a==='cancel'){s.mode=null;sheetRender()}
+    else if(a==='mode'){s.mode=d.m;s.du=d.m==='mute'?Math.min(1,opts('mute').length-1):0;if(!s.reason)s.reason=s.ctx||'';sheetRender()}
+    else if(a==='du'){s.du=+d.i;sheetRender()}
+    else if(a==='rs'){s.reason=d.r;sheetRender()}
+    else if(a==='go'){
+      if(!sheetOk())return;const o=opts(s.mode)[s.du];if(!o)return;const rsn=cleanReason(s.reason);
+      (s.mode==='ban'?ban:mute)(s.u,o[1],rsn).then(r=>{if(r){closeSheet();renderStaff()}});
+    }
+    else if(a==='unmute')unmute(d.u);
+    else if(a==='unban')unban(d.u);
+    else if(a==='role')setRole(s.u,d.r);
+  });
+
+  /* ---------- panneau staff ---------- */
+  const TABS={rep:'🚩 Signal.',pl:'👥 Joueurs',sa:'🔇 Sanctions',lg:'📜 Journal',st:'🛡️ Équipe'};
+  const sanCard=(ico,u,m,isBan)=>{const un=m.until||0,can=isBan?canBan(u):canMute(u);return`<div class="box2"><h4><span class="lnk" data-s="open" data-u="${esc(u)}">${ico} ${esc(m.n||'?')}</span><span class="tag ${isBan?'r':'y'}" data-until="${un}">${un?dur(un-now()):'définitif'}</span></h4><div class="muted">Motif : <b>${esc(m.reason||'Aucun motif précisé')}</b></div><div class="muted">par ${esc(m.bn||'?')}${m.ts?' · '+ago(m.ts):''}</div>${can?`<div class="acts"><button class="btn sec" data-s="${isBan?'unban':'unmute'}" data-u="${esc(u)}">Lever la sanction</button></div>`:''}</div>`};
+  function listHtml(){
+    const my=myRank();
     if(stTab==='rep'){
       const rs=[...reports].sort((a,b)=>b[1].ts-a[1].ts);
-      h=rs.length?rs.map(([id,r])=>`<div class="box2"><h4>${esc(r.tn||'?')} <span class="tag r">signalé par ${esc(r.fn||'?')}</span></h4><div style="font-weight:700;font-size:14px">« ${esc(r.t||'')} »</div>${r.reason?`<div class="muted">Motif : ${esc(r.reason)}</div>`:''}<div class="muted">${hm(r.ts)}</div><div class="acts">${canDel()?`<button class="btn sec" data-s="rdel" data-i="${id}" data-m="${esc(r.mid||'')}">🗑️ Supprimer le message</button>`:''}${canMute(r.tu)?`<button class="btn sec" data-s="mute" data-u="${esc(r.tu)}" data-d="3600000" data-r="${esc(r.reason||'')}">🔇 1 h</button>`:''}${canBan(r.tu)?`<button class="btn sec" data-s="ban" data-u="${esc(r.tu)}" data-d="86400000" data-r="${esc(r.reason||'')}">⛔ 24 h</button>`:''}<button class="btn sec" data-s="rok" data-i="${id}">✔️ Classer</button></div></div>`).join(''):'<div class="muted">Aucun signalement 🎉</div>';
-    }else if(stTab==='pl'){
-      const pl=Net.others();
-      const mine=my>=6?ORDER:my>=5?ORDER.slice(1):[];
-      h=pl.length?pl.map(o=>{const rk=rank(o.uid),cur=(staff.get(o.uid)||{}).r;return`<div class="box2"><h4>${badge(o.uid)}${esc(o.name)} <span class="tag">Niv ${o.g?o.g.lvl:1}</span></h4><div class="acts">${canMute(o.uid)?(muteOf(o.uid)?`<button class="btn sec" data-s="unmute" data-u="${esc(o.uid)}">🔊 Rendre la parole</button>`:`<button class="btn sec" data-s="mute" data-u="${esc(o.uid)}" data-d="3600000">🔇 1 h</button>${maxMute()>=864e5?`<button class="btn sec" data-s="mute" data-u="${esc(o.uid)}" data-d="86400000">🔇 24 h</button>`:''}`):''}${canBan(o.uid)?(banOf(o.uid)?`<button class="btn sec" data-s="unban" data-u="${esc(o.uid)}">✅ Débannir</button>`:`<button class="btn sec" data-s="ban" data-u="${esc(o.uid)}" data-d="86400000">⛔ 24 h</button><button class="btn sec" data-s="ban" data-u="${esc(o.uid)}" data-d="604800000">⛔ 7 j</button><button class="btn sec" data-s="ban" data-u="${esc(o.uid)}" data-d="0">⛔ Définitif</button>`):''}${my>=5&&rk<my?mine.filter(r=>RANK[r]<my&&r!==cur).map(r=>`<button class="btn sec" data-s="role" data-u="${esc(o.uid)}" data-r="${r}">→ ${LBL[r]}</button>`).join('')+(rk>0?`<button class="btn sec" data-s="role" data-u="${esc(o.uid)}" data-r="">Retirer le rôle</button>`:''):''}</div></div>`}).join(''):'<div class="muted">Aucun autre joueur.</div>';
-    }else if(stTab==='sa'){
-      const ms=[...mutes].filter(([,m])=>m.until>now()),bs=[...bans].filter(([,m])=>active(m));
-      h=(ms.length+bs.length)?[
-        ...ms.map(([u,m])=>`<div class="box2"><h4>🔇 ${esc(m.n||'?')} <span class="tag y">${dur(m.until-now())}</span></h4><div class="muted">par ${esc(m.bn||'?')} · Motif : <b>${esc(m.reason||'Aucun motif précisé')}</b></div>${canMute(u)?`<div class="acts"><button class="btn sec" data-s="unmute" data-u="${esc(u)}">Lever</button></div>`:''}</div>`),
-        ...bs.map(([u,m])=>`<div class="box2"><h4>⛔ ${esc(m.n||'?')} <span class="tag r">${m.until?dur(m.until-now()):'définitif'}</span></h4><div class="muted">par ${esc(m.bn||'?')} · Motif : <b>${esc(m.reason||'Aucun motif précisé')}</b></div>${canBan(u)?`<div class="acts"><button class="btn sec" data-s="unban" data-u="${esc(u)}">Lever</button></div>`:''}</div>`)
-      ].join(''):'<div class="muted">Aucune sanction en cours.</div>';
-    }else if(stTab==='lg'){
-      const sorted=[...logs].sort((a,b)=>b.ts-a.ts).slice(0,30);
-      h=sorted.length?sorted.map(l=>`<div class="box2"><h4>${esc(l.bn||'?')} <span class="tag">${esc(l.type||'action')}</span> <span class="tm">${hm(l.ts)}</span></h4><div style="font-size:13px">Cible : <b>${esc(l.tn||'-')}</b> · ${esc(l.detail||'')}</div><div class="muted">Motif : ${esc(l.reason||'Aucun motif précisé')}</div></div>`).join(''):'<div class="muted">Aucune action enregistrée dans le journal.</div>';
-    }else{
-      h=`<div class="box2"><h4>Équipe</h4>${[...staff].filter(([,s])=>RANK[s.r]).sort((a,b)=>RANK[b[1].r]-RANK[a[1].r]).map(([u,s])=>`<div class="logl">${badge(u)} ${esc(s.n||'?')}</div>`).join('')||'<div class="muted">Vide</div>'}</div>`;
-      if(my>=5)h+=`<div class="box2"><h4>Outils</h4><div class="acts"><button class="btn sec" data-s="clear">${confirmClear?'⚠️ Confirmer vider le chat ?':'🧹 Vider le chat'}</button></div></div>`;
+      return rs.length?rs.map(([id,r])=>`<div class="box2"><h4><span class="lnk" data-s="open" data-u="${esc(r.tu)}">${esc(r.tn||'?')}</span> <span class="tag r">signalé par ${esc(r.fn||'?')}</span></h4><div style="font-weight:700;font-size:14px">« ${esc(r.t||'')} »</div><div class="muted">Motif : <b>${esc(r.reason||'Message signalé')}</b> · ${ago(r.ts)}</div><div class="acts">${canDel()?`<button class="btn sec" data-s="rdel" data-i="${id}" data-m="${esc(r.mid||'')}">🗑️ Supprimer le message</button>`:''}${canMute(r.tu)||canBan(r.tu)?`<button class="btn sec" data-s="rsanc" data-u="${esc(r.tu)}" data-r="${esc(r.reason&&r.reason!=='Message signalé'?r.reason:'')}">🔨 Sanctionner</button>`:''}<button class="btn sec" data-s="rok" data-i="${id}">✔️ Classer</button></div></div>`).join(''):'<div class="muted" style="text-align:center;margin-top:18px">Aucun signalement 🎉</div>';
     }
-    $('#stBody').innerHTML=h;
+    if(stTab==='pl'){
+      const nq=norm(stQ.trim()),pl=[...players().values()].filter(p=>!nq||norm(p.name).includes(nq)||p.uid.toLowerCase().startsWith(nq))
+        .sort((a,b)=>(norm(a.name).startsWith(nq)?0:1)-(norm(b.name).startsWith(nq)?0:1)||rank(b.uid)-rank(a.uid)||norm(a.name).localeCompare(norm(b.name)));
+      const c=$('#stCnt');if(c)c.textContent=pl.length?`${pl.length} joueur${pl.length>1?'s':''}${pl.length>25?' · affine ta recherche':''}`:'';
+      return pl.length?pl.slice(0,25).map(p=>`<button class="prow" data-s="open" data-u="${esc(p.uid)}"><span class="pn">${badge(p.uid)}<b>${esc(p.name)}</b></span>${p.lvl?`<span class="tag">Niv ${p.lvl}</span>`:''}${muteOf(p.uid)?'<span class="tag y">🔇</span>':''}${banOf(p.uid)?'<span class="tag r">⛔</span>':''}<i>›</i></button>`).join(''):`<div class="muted" style="text-align:center;margin-top:14px">Aucun joueur trouvé${nq?` pour « ${esc(stQ.trim())} »`:''}.</div>`;
+    }
+    if(stTab==='sa'){
+      const ms=[...mutes].filter(([,m])=>m.until>now()),bs=[...bans].filter(([,m])=>active(m));
+      return(ms.length+bs.length)?[...bs.map(([u,m])=>sanCard('⛔',u,m,true)),...ms.map(([u,m])=>sanCard('🔇',u,m,false))].join(''):'<div class="muted" style="text-align:center;margin-top:18px">Aucune sanction en cours ✨</div>';
+    }
+    if(stTab==='lg'){
+      const sorted=[...logs].sort((a,b)=>b.ts-a.ts).slice(0,40);
+      return sorted.length?sorted.map(l=>`<div class="box2"><h4><span>${LOGT[l.type]||esc(l.type||'action')}</span><span class="muted">${ago(l.ts)}</span></h4><div style="font-size:13px;font-weight:700">${esc(l.tn||'-')}${l.detail?' · '+esc(l.detail):''}</div><div class="muted">Motif : ${esc(l.reason||'Aucun motif précisé')} · par ${esc(l.bn||'?')}</div></div>`).join(''):'<div class="muted" style="text-align:center;margin-top:18px">Aucune action enregistrée.</div>';
+    }
+    let h=`<div class="box2"><h4>Équipe</h4>${[...staff].filter(([,s])=>RANK[s.r]).sort((a,b)=>RANK[b[1].r]-RANK[a[1].r]).map(([u,s])=>`<${u===uid()?'div':`button data-s="open" data-u="${esc(u)}"`} class="${u===uid()?'logl':'prow'}"><span class="pn">${badge(u)} ${esc(s.n||'?')}</span>${u===uid()?'<span class="tag">toi</span>':'<i>›</i>'}</${u===uid()?'div':'button'}>`).join('')||'<div class="muted">Vide</div>'}</div>`;
+    if(my>=5)h+=`<div class="box2"><h4>Outils</h4><div class="acts"><button class="btn sec" data-s="clear">${confirmClear?'⚠️ Confirmer vider le chat ?':'🧹 Vider le chat'}</button></div></div>`;
+    return h;
+  }
+  function renderStaff(){
+    const my=myRank();if(!my)return;
+    $('#stTabs').innerHTML=Object.entries(TABS).map(([k,v])=>`<button data-t="${k}" class="${k===stTab?'on':''}">${v}${k==='rep'&&reports.size?` <i class="cnt">${reports.size}</i>`:''}</button>`).join('');
+    const body=$('#stBody');
+    if(shownTab!==stTab){shownTab=stTab;body.innerHTML=stTab==='pl'?`<input id="stQ" type="search" placeholder="🔍 Chercher un pseudo…" autocomplete="off" spellcheck="false" value="${esc(stQ)}"><div class="muted" id="stCnt" style="margin:0 2px 8px"></div><div id="stList"></div>`:'<div id="stList"></div>';body.scrollTop=0;body.classList.remove('fade');void body.offsetWidth;body.classList.add('fade')}
+    const st=body.scrollTop;$('#stList').innerHTML=listHtml();body.scrollTop=st;
+    if(sheet&&sheet.mode!=='mute'&&sheet.mode!=='ban')sheetRender();
   }
   $('#stTabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b){stTab=b.dataset.t;confirmClear=false;renderStaff()}});
+  $('#stBody').addEventListener('input',e=>{if(e.target.id==='stQ'){stQ=e.target.value;renderStaff()}});
   $('#staffBtn').onclick=()=>{closeBurger();confirmClear=false;$('#staff').classList.add('on');renderStaff()};
-  $('#stX').onclick=()=>{confirmClear=false;$('#staff').classList.remove('on')};
+  $('#stX').onclick=()=>{confirmClear=false;closeSheet();$('#staff').classList.remove('on')};
   $('#stBody').addEventListener('click',e=>{
     const b=e.target.closest('[data-s]');if(!b)return;const a=b.dataset.s,d=b.dataset;
-    if(a==='mute')mute(d.u,+d.d,d.r||'');else if(a==='unmute')unmute(d.u);
-    else if(a==='ban')ban(d.u,+d.d,d.r||'');else if(a==='unban')unban(d.u);
-    else if(a==='role')setRole(d.u,d.r);
+    if(a==='open')openStaffSheet(d.u);
+    else if(a==='rsanc')openStaffSheet(d.u,d.r);
+    else if(a==='unmute')unmute(d.u);
+    else if(a==='unban')unban(d.u);
     else if(a==='rdel'){if(d.m)delMsg(d.m);db.doc('reports/'+d.i).delete().catch(()=>{})}
     else if(a==='rok')db.doc('reports/'+d.i).delete().catch(()=>{});
     else if(a==='clear'){
-      if(!confirmClear){confirmClear=true;clearTimeout(clearT);clearT=setTimeout(()=>{confirmClear=false;if($('#staff').classList.contains('on'))renderStaff()},4000);renderStaff()}
+      if(!confirmClear){confirmClear=true;clearTimeout(clearT);clearT=setTimeout(()=>{confirmClear=false;if(stOn())renderStaff()},4000);renderStaff()}
       else{confirmClear=false;clearTimeout(clearT);clearChat();renderStaff()}
     }
   });
+
+  /* ---------- ce que le joueur voit : signalement, mute, ban ---------- */
+  const sancShow=()=>{$('#sanc').classList.add('on')};
+  function reportDlg(m){
+    rep={m,reason:''};sancKind='report';repRender();$('#sancX').style.display='none';sancShow();
+  }
+  function repRender(){
+    $('#sancT').textContent='🚩 Signaler un message';
+    $('#sancBody').innerHTML=`<div class="box2"><div class="muted">${esc(rep.m.n)} a écrit :</div><div class="why">« ${esc(rep.m.t)} »</div></div><div class="lab">Pourquoi ?</div><div class="chips">${RS.map(r=>`<button class="chip${rep.reason===r?' on':''}" data-p="rs" data-r="${esc(r)}">${r}</button>`).join('')}</div><input id="repReason" maxlength="80" placeholder="Ou explique en quelques mots…" autocomplete="off" value="${esc(rep.reason)}"><div class="acts"><button class="btn sec" data-p="no">Annuler</button><button class="btn pri" data-p="go">Envoyer</button></div>`;
+  }
+  $('#sancBody').addEventListener('input',e=>{if(e.target.id==='repReason'&&rep)rep.reason=e.target.value});
+  $('#sancBody').addEventListener('click',e=>{
+    const b=e.target.closest('[data-p]');if(!b||!rep)return;const a=b.dataset.p;
+    if(a==='rs'){rep.reason=b.dataset.r;repRender()}
+    else if(a==='no'){rep=null;$('#sanc').classList.remove('on')}
+    else if(a==='go'){sendReport(rep.m,rep.reason);rep=null;$('#sanc').classList.remove('on')}
+  });
+  function showSanc(kind,r){
+    sancKind=kind;rep=null;const isB=kind==='ban',un=r.until||0;
+    $('#sancT').textContent=isB?'⛔ Tu as été banni':'🔇 Tu as été rendu muet';
+    $('#sancBody').innerHTML=`<div class="box2"><h4>Durée <span class="tag ${isB?'r':'y'}" data-until="${un}">${un?dur(un-now()):'définitif'}</span></h4><div class="muted">Motif</div><div class="why">${esc(r.reason||'Aucun motif précisé')}</div><div class="muted">Décidé par ${esc(r.bn||'le staff')}</div></div><p class="muted">${isB?"Tu ne peux plus jouer pour le moment. Une erreur ? Contacte le staff sur Discord.":'Tu pourras écrire de nouveau à la fin de la sanction. Le reste du jeu reste accessible.'}</p>`;
+    $('#sancX').textContent=isB?'Se déconnecter':'Compris';$('#sancX').style.display='';sancShow();
+  }
+  $('#sancX').onclick=async()=>{
+    if(sancKind==='ban'){try{await ArchipelAuth.logout()}catch(e){}location.reload();return}
+    $('#sanc').classList.remove('on');
+  };
+  function muteState(){
+    const m=muteOf(uid());
+    if(m){let seen='';try{seen=localStorage.getItem('arch.nm')||''}catch(e){}
+      if(seen!==String(m.until)){try{localStorage.setItem('arch.nm',String(m.until))}catch(e){}if(sancKind!=='ban')showSanc('mute',m)}}
+    else if(hadMute)toast('🔊 Tu peux de nouveau écrire !');
+    hadMute=!!m;
+  }
+  function checkBan(){
+    const b=banOf(uid());
+    if(b){if(!hadBan||!$('#sanc').classList.contains('on'))showSanc('ban',b);hadBan=true}
+    else if(hadBan){hadBan=false;if(sancKind==='ban')$('#sanc').classList.remove('on');toast('✅ Ton bannissement est levé')}
+  }
 
   const toMap=(M,snap)=>{M.clear();for(const d of snap.docs){const v=d.data();if(v&&typeof v==='object')M.set(d.id,v)}};
   function roleChanged(){
     const r=myRank()>=2;$('#staffBtn').style.display=r?'':'none';
     staffBadgeUpd();
-    if(r&&!repSub){repSub=true;try{db.collection('reports').onSnapshot(s=>{toMap(reports,s);staffBadgeUpd();if($('#staff').classList.contains('on'))renderStaff()},()=>{})}catch(e){}}
-    if(r&&!logSub){logSub=true;try{db.collection('staff_logs').onSnapshot(s=>{logs.length=0;for(const d of s.docs){const v=d.data();if(v&&typeof v==='object')logs.push(v)}if($('#staff').classList.contains('on')&&stTab==='lg')renderStaff()},()=>{})}catch(e){}}
+    if(r&&!repSub){repSub=true;try{db.collection('reports').onSnapshot(s=>{toMap(reports,s);staffBadgeUpd();if(stOn())renderStaff()},()=>{})}catch(e){}}
+    if(r&&!logSub){logSub=true;try{db.collection('staff_logs').onSnapshot(s=>{logs.length=0;for(const d of s.docs){const v=d.data();if(v&&typeof v==='object')logs.push(v)}if(stOn())renderStaff()},()=>{})}catch(e){}}
   }
-  function checkBan(){
-    const b=banOf(uid());if(!b)return;
-    try{ArchipelAuth.logout()}catch(e){}
-    toast('⛔ Tu es banni'+(b.until?' pour '+dur(b.until-now()):' définitivement')+(b.reason?' · '+b.reason:''));
-    setTimeout(()=>location.reload(),2500);
-  }
+  function updUntil(){for(const e of document.querySelectorAll('#staff [data-until],#sanc [data-until]')){const t=+e.dataset.until;e.textContent=t?(t>now()?dur(t-now()):'terminé'):'définitif'}}
   function init(){
     db=Net.db();
     $('#myId').textContent=uid()||'';
     const sub=(p,fn,q)=>{try{(q||db.collection(p)).onSnapshot(fn,()=>{})}catch(e){}};
-    sub('staff',s=>{toMap(staff,s);roleChanged();renderChat();if($('#staff').classList.contains('on'))renderStaff()});
-    sub('mutes',s=>{toMap(mutes,s);inputState();if($('#staff').classList.contains('on')&&stTab==='sa')renderStaff()});
-    sub('bans',s=>{toMap(bans,s);checkBan();if($('#staff').classList.contains('on')&&stTab==='sa')renderStaff()});
+    sub('staff',s=>{toMap(staff,s);roleChanged();renderChat();if(stOn())renderStaff()});
+    sub('mutes',s=>{toMap(mutes,s);inputState();muteState();if(stOn())renderStaff()});
+    sub('bans',s=>{toMap(bans,s);checkBan();if(stOn())renderStaff()});
     sub('',s=>{
       msgs=s.docs.map(d=>{const v=d.data()||{};return{id:d.id,u:String(v.u||''),n:String(v.n||'?').slice(0,14),t:clean(v.t),ts:+v.ts||0}}).filter(m=>m.t).sort((a,b)=>a.ts-b.ts).slice(-60);
       const last=msgs.length?msgs[msgs.length-1].ts:0;
@@ -765,10 +849,15 @@ const Chat=(()=>{
       else lastSeen=last;
       renderChat();
     },db.collection('chat/main').last(60));
-    setInterval(()=>{if(open)inputState();if($('#staff').classList.contains('on')&&++tick%5===0)renderStaff()},1000);
+    setInterval(()=>{
+      if(open)inputState();updUntil();
+      if(hadMute&&!muteOf(uid()))muteState();
+      if(hadBan&&!banOf(uid()))checkBan();
+      if(stOn()&&!(sheet&&(sheet.mode==='mute'||sheet.mode==='ban'))&&++tick%15===0)renderStaff();
+    },1000);
   }
   const t0=setInterval(()=>{if(window.Net&&Net.db&&Net.db()&&Net.me.uid){clearInterval(t0);init()}},400);
-  return{close:()=>open&&closeChat(),closeBurger,badge,role:u=>{const s=staff.get(u);return s&&RANK[s.r]?s.r:null},myRole};
+  return{close:()=>open&&closeChat(),closeBurger,badge,role:u=>{const s=staff.get(u);return s&&RANK[s.r]?s.r:null},myRole:()=>{const s=staff.get(uid());return s&&RANK[s.r]?s.r:null}};
 })();
 
 /* ===== Archipel – interface de jeu : HUD + tiroir Peuple / Craft / Armée / Diplo ===== */
