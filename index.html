@@ -148,7 +148,6 @@ input[type=range]{flex:1;accent-color:var(--acc);height:28px;touch-action:pan-y}
 #wtop .ico{width:42px;height:42px;font-size:18px}
 .ico.pulse{animation:pulse 1.6s infinite}@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(255,122,89,.65)}100%{box-shadow:0 0 0 16px rgba(255,122,89,0)}}
 
-
 #wsvg.calm *{animation:none!important}
 #wsvg .wi.off{display:none}
 
@@ -177,7 +176,11 @@ input[type=range]{flex:1;accent-color:var(--acc);height:28px;touch-action:pan-y}
 #staff .tabs button{font-size:12.5px}
 #wtop .pill{white-space:nowrap;padding:8px 11px;font-size:13px}#wtop .ico{width:38px;height:38px;font-size:16px}#wtop>div{gap:6px!important}
 .cm .rb.modt{background:#0fb9d0}.cm .rb.guide{background:#1f8b4c}.cm .rb.guidet{background:#2fbf6e}
-.ae{font-size:26px;width:38px;text-align:center;flex:none}#ach,#away{z-index:13}#ach .box2,#away .box2{margin-bottom:10px}
+.ae{font-size:26px;width:38px;text-align:center;flex:none}#ach,#away,#patch{z-index:13}#ach .box2,#away .box2,#patch .box2{margin-bottom:10px}
+#burgerMenu{position:absolute;right:0;top:46px;min-width:195px;padding:8px;border-radius:20px;display:none;flex-direction:column;gap:4px;z-index:20}
+#burgerMenu.on{display:flex}
+#burgerMenu button{width:100%;text-align:left;padding:10px 12px;border-radius:14px;font-weight:800;font-size:13.5px;display:flex;align-items:center;gap:8px}
+#burgerMenu button:active{background:rgba(13,43,62,.08)}
 </style>
 </head>
 <body>
@@ -239,7 +242,19 @@ addEventListener('unhandledrejection',e=>{const r=e.reason;if(r&&/permission|PER
   <svg class="sea" id="wsvg"></svg>
   <div class="hud" id="wtop">
     <div class="pill glass"><span class="dot on"></span><span id="online">1 en ligne</span></div>
-    <div style="display:flex;gap:8px"><button class="ico" id="dailyBtn" title="Bonus du jour" style="display:none">🎁</button><button class="ico" id="staffBtn" title="Staff" style="display:none">🛡️</button><button class="ico" id="sayBtn" title="Chat" style="position:relative">💬<i id="chatBadge"></i></button><button class="ico" id="helpBtn" title="Comment jouer">❓</button><button class="ico" id="homeBtn" title="Aller sur mon île">🏠</button><button class="ico" id="editBtn" title="Modifier mon île">✏️</button></div>
+    <div style="position:relative;display:flex;gap:8px;align-items:center">
+      <button class="ico" id="dailyBtn" title="Bonus du jour" style="display:none">🎁</button>
+      <button class="ico" id="sayBtn" title="Chat" style="position:relative">💬<i id="chatBadge"></i></button>
+      <button class="ico" id="homeBtn" title="Aller sur mon île">🏠</button>
+      <button class="ico" id="editBtn" title="Modifier mon île">✏️</button>
+      <button class="ico" id="menuBtn" title="Menu">☰</button>
+      <div id="burgerMenu" class="glass">
+        <button id="helpBtn">❓ Comment jouer</button>
+        <button id="patchBtn">📋 Nouveautés</button>
+        <button id="staffBtn" style="display:none">🛡️ Staff</button>
+        <button id="logoutBtn" style="display:none">🚪 Changer de compte</button>
+      </div>
+    </div>
   </div>
   <div class="hud" id="wstat"><div class="pill glass" id="lvl"><b id="lvN">Niv 1</b><div class="xp"><i id="xpB"></i></div></div><div class="pill glass" id="resP"></div><button class="pill glass" id="quest"></button></div>
   <div id="card" class="glass"><div style="font-size:30px">🏝️</div><div><b id="cName"></b><small id="cSub"></small></div><button class="ico x" id="cX" style="width:36px;height:36px;font-size:15px">✕</button></div>
@@ -255,7 +270,11 @@ addEventListener('unhandledrejection',e=>{const r=e.reason;if(r&&/permission|PER
 <p><b>🎯 Suis l'objectif</b> affiché en haut : il te guide pas à pas.</p>
 <p><b>🏅 Succès et titres.</b> Touche ton niveau (en haut à gauche) pour voir tes succès et choisir un titre affiché sous ton nom.</p>
 <p><b>⬆️ Améliore tes bâtiments</b> jusqu'au niveau 3 dans le menu 🏘️ : ils deviennent plus efficaces.</p>
-<p class="muted">Ton ID joueur : <span id="myId" style="user-select:text;-webkit-user-select:text;word-break:break-all"></span></p><button class="btn pri" id="howOk">C'est parti !</button><button class="btn sec" id="logoutBtn" style="display:none">Changer de compte</button></div></div>
+<p class="muted">Ton ID joueur : <span id="myId" style="user-select:text;-webkit-user-select:text;word-break:break-all"></span></p><button class="btn pri" id="howOk">C'est parti !</button></div></div>
+<div id="patch" class="ov"><div class="glass hbox"><h2>📋 Nouveautés</h2>
+<div class="box2"><h4>Interface &amp; navigation</h4><div class="muted">• Menu ☰ regroupant les options pour garder l'écran clair.<br>• Amélioration de l'affichage sur mobile.</div></div>
+<div class="box2"><h4>Jeu &amp; confort</h4><div class="muted">• Rééquilibrage progressif et amélioration des menus.<br>• Corrections de petits bugs d'affichage et de stabilité.</div></div>
+<button class="btn pri" id="patchX">Fermer</button></div></div>
 <div id="staff" class="ov"><div class="glass hbox"><h2>🛡️ Staff</h2><div class="tabs" id="stTabs"></div><div id="stBody"></div><button class="btn sec" id="stX">Fermer</button></div></div>
 <div id="ach" class="ov"><div class="glass hbox"><h2>🏅 Succès et titres</h2><div id="achBody"></div><button class="btn pri" id="achX">Fermer</button></div></div>
 <div id="away" class="ov"><div class="glass hbox"><h2>🌅 Pendant ton absence</h2><div id="awayBody"></div><button class="btn pri" id="awayX">C'est reparti !</button></div></div>
@@ -360,8 +379,8 @@ window.ARCHIPEL_FIREBASE = {
   }};
 })();
 </script>
-<script src="archipel-1.js?v=10"></script>
-<script src="archipel-2.js?v=10"></script>
+<script src="archipel-1.js?v=12"></script>
+<script src="archipel-2.js?v=12"></script>
 <script>
 addEventListener('load',()=>setTimeout(()=>{if(!window.__A1||!window.__A2){const d=document.createElement('div');d.style.cssText='position:fixed;left:8px;right:8px;top:8px;z-index:99;background:#7a1d12;color:#fff;font:700 13px/1.35 system-ui;padding:10px 12px;border-radius:10px';d.textContent='⚠️ Fichier manquant ou incomplet : '+(!window.__A1?'archipel-1.js ':'')+(!window.__A2?'archipel-2.js':'')+' (recharge, ou renvoie ces fichiers sur GitHub)';document.body.appendChild(d)}},1500))
 </script>
