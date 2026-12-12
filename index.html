@@ -71,17 +71,17 @@ input[type=range]{flex:1;accent-color:var(--acc);height:28px;touch-action:pan-y}
 #wsvg{cursor:grab;touch-action:none}
 .hud{position:absolute;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:0 14px;pointer-events:none;z-index:3}
 .hud>*{pointer-events:auto}
-#wtop{top:calc(12px + var(--safe-t))}
-#wbot{bottom:calc(14px + var(--safe-b));justify-content:center}
+#wtop{top:calc(12px + var(--safe-t));z-index:15}
+#wbot{bottom:calc(14px + var(--safe-b));justify-content:space-between;z-index:5}
 .pill{padding:10px 16px;border-radius:999px;font-weight:800;font-size:14px;display:flex;align-items:center;gap:8px}
 #react{display:flex;gap:4px;padding:6px;border-radius:999px}
 #react button{width:46px;height:46px;border-radius:50%;font-size:24px;transition:transform .15s;display:grid;place-items:center}
 #react button:active{transform:scale(1.4) rotate(-8deg)}
-#card{position:absolute;left:50%;bottom:calc(88px + var(--safe-b));transform:translate(-50%,24px);width:min(92vw,360px);padding:14px 16px;border-radius:22px;opacity:0;pointer-events:none;transition:.35s cubic-bezier(.2,.9,.3,1.2);z-index:4;display:flex;align-items:center;gap:12px}
+#card{position:absolute;left:50%;bottom:calc(96px + var(--safe-b));transform:translate(-50%,24px);width:min(92vw,360px);padding:14px 16px;border-radius:22px;opacity:0;pointer-events:none;transition:.35s cubic-bezier(.2,.9,.3,1.2);z-index:8;display:flex;align-items:center;gap:12px}
 #card.on{opacity:1;pointer-events:auto;transform:translate(-50%,0)}
 #card b{font-size:17px;display:block}#card small{opacity:.65;font-weight:700}
 #card .x{margin-left:auto}
-#toast{position:fixed;left:50%;top:calc(70px + var(--safe-t));transform:translate(-50%,-20px);padding:10px 16px;border-radius:999px;font-weight:800;font-size:14px;opacity:0;pointer-events:none;transition:.35s;z-index:9}
+#toast{position:fixed;left:50%;top:calc(172px + var(--safe-t));transform:translate(-50%,-20px);padding:10px 16px;border-radius:999px;font-weight:800;font-size:14px;opacity:0;pointer-events:none;transition:.35s;z-index:9;max-width:88vw;text-align:center}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 .rip{transform-box:fill-box;transform-origin:center;animation:rip 4s ease-out infinite}
 @keyframes rip{0%{transform:scale(.92);opacity:.5}100%{transform:scale(1.25);opacity:0}}
@@ -95,14 +95,13 @@ input[type=range]{flex:1;accent-color:var(--acc);height:28px;touch-action:pan-y}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .screen:not(.on),.screen:not(.on) *{pointer-events:none!important}
 /* ---- jeu : HUD, tiroir ---- */
-#wbot{justify-content:space-between!important}
-#wstat{top:calc(66px + var(--safe-t));justify-content:flex-start;gap:8px;flex-wrap:wrap}
+#wstat{top:calc(66px + var(--safe-t));justify-content:flex-start;gap:8px;flex-wrap:wrap;z-index:3}
 #wstat .pill{padding:7px 12px;font-size:13px;gap:8px}
 .xp{width:54px;height:7px;border-radius:9px;background:rgba(13,43,62,.15);overflow:hidden}
 .xp i{display:block;height:100%;width:0;border-radius:9px;background:linear-gradient(90deg,var(--acc),var(--acc2));transition:width .6s ease}
 #resP span{font-variant-numeric:tabular-nums;white-space:nowrap}
 #resP .full{color:#d9482b}
-#dr{position:absolute;left:0;right:0;bottom:0;z-index:6;max-height:64vh;display:flex;flex-direction:column;gap:10px;padding:12px 14px calc(14px + var(--safe-b));border-radius:28px 28px 0 0;transform:translateY(105%);transition:transform .4s cubic-bezier(.2,.9,.3,1)}
+#dr{position:absolute;left:0;right:0;bottom:0;z-index:10;max-height:64vh;display:flex;flex-direction:column;gap:10px;padding:12px 14px calc(14px + var(--safe-b));border-radius:28px 28px 0 0;transform:translateY(105%);transition:transform .4s cubic-bezier(.2,.9,.3,1)}
 #dr.on{transform:none}
 #dr .dh{display:flex;gap:8px;align-items:center}#dr .tabs{flex:1}
 #dbody{overflow-y:auto;overflow-x:hidden;touch-action:pan-y;-webkit-overflow-scrolling:touch;padding-bottom:4px}
@@ -124,12 +123,11 @@ input[type=range]{flex:1;accent-color:var(--acc);height:28px;touch-action:pan-y}
 .acts .btn{padding:7px 11px;font-size:12.5px}
 .logl{font-size:13px;font-weight:700;padding:5px 0;border-top:1px solid rgba(13,43,62,.07)}.logl:first-of-type{border:0}
 .it.lock{opacity:.5}
-#toast{max-width:88vw;text-align:center;top:calc(116px + var(--safe-t))}
 
 #quest{max-width:100%;text-align:left;font-size:13px;line-height:1.25;padding:8px 14px;gap:6px;flex-wrap:wrap;border-radius:18px;transition:transform .15s}
 #quest:active{transform:scale(.97)}#quest .cost{margin-left:2px}
 #lvl,#resP{cursor:pointer}
-.ov{position:fixed;inset:0;z-index:12;display:grid;place-items:center;padding:18px;background:rgba(8,40,60,.5);opacity:0;pointer-events:none;transition:opacity .35s}
+.ov{position:fixed;inset:0;z-index:25;display:grid;place-items:center;padding:18px;background:rgba(8,40,60,.5);opacity:0;pointer-events:none;transition:opacity .35s}
 .ov.on{opacity:1;pointer-events:auto}
 .hbox{width:min(94vw,420px);max-height:88vh;overflow:auto;padding:22px 20px;border-radius:26px;transform:translateY(14px) scale(.97);transition:transform .35s cubic-bezier(.2,.9,.3,1.2)}
 .ov.on .hbox{transform:none}
@@ -137,7 +135,6 @@ input[type=range]{flex:1;accent-color:var(--acc);height:28px;touch-action:pan-y}
 .hbox p{margin:0 0 10px;font-size:14.5px;line-height:1.35;font-weight:700}
 .hbox .btn{width:100%;margin-top:6px}
 .tip{margin:0 2px 10px;font-size:13px;font-weight:700;opacity:.7;line-height:1.35}
-#toast{top:calc(172px + var(--safe-t))}
 
 #plbar{position:absolute;left:12px;right:12px;bottom:calc(14px + var(--safe-b));z-index:5;display:none;align-items:center;gap:8px;padding:12px 14px;border-radius:24px}
 #ed.placing #plbar{display:flex;animation:in .3s ease}
@@ -145,7 +142,7 @@ input[type=range]{flex:1;accent-color:var(--acc);height:28px;touch-action:pan-y}
 .plt{flex:1;min-width:0;display:flex;flex-direction:column}.plt b{font-size:15px}
 @media(min-width:760px){#plbar{left:auto;right:12px;width:340px}}
 
-#wtop .ico{width:42px;height:42px;font-size:18px}
+#wtop .ico{width:38px;height:38px;font-size:16px}
 .ico.pulse{animation:pulse 1.6s infinite}@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(255,122,89,.65)}100%{box-shadow:0 0 0 16px rgba(255,122,89,0)}}
 
 #wsvg.calm *{animation:none!important}
@@ -156,7 +153,7 @@ input[type=range]{flex:1;accent-color:var(--acc);height:28px;touch-action:pan-y}
 #nameIn[readonly]{opacity:.7}
 
 .sayrow{display:flex;gap:8px;margin-top:10px}
-#chat{position:absolute;left:0;right:0;bottom:0;z-index:7;height:min(62vh,520px);display:flex;flex-direction:column;padding:12px 14px calc(14px + var(--safe-b));border-radius:28px 28px 0 0;transform:translateY(105%);transition:transform .35s cubic-bezier(.2,.9,.3,1)}
+#chat{position:absolute;left:0;right:0;bottom:0;z-index:11;height:min(62vh,520px);display:flex;flex-direction:column;padding:12px 14px calc(14px + var(--safe-b));border-radius:28px 28px 0 0;transform:translateY(105%);transition:transform .35s cubic-bezier(.2,.9,.3,1)}
 #chat.on{transform:none}
 #chat .dh{display:flex;align-items:center;gap:8px}
 #chatList{flex:1;min-height:0;overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch;margin-top:8px;display:flex;flex-direction:column;gap:4px}
@@ -171,15 +168,15 @@ input[type=range]{flex:1;accent-color:var(--acc);height:28px;touch-action:pan-y}
 #chatBadge{position:absolute;top:-3px;right:-3px;min-width:18px;height:18px;border-radius:9px;background:#d9482b;color:#fff;font-size:11px;font-style:normal;font-weight:900;display:none;place-items:center;padding:0 4px}
 #chatBadge.on{display:grid}
 #world.dropen #chat{transform:translateY(105%)}
-#staff{z-index:13}
 #staff .tabs{margin-bottom:10px}
 #staff .tabs button{font-size:12.5px}
-#wtop .pill{white-space:nowrap;padding:8px 11px;font-size:13px}#wtop .ico{width:38px;height:38px;font-size:16px}#wtop>div{gap:6px!important}
+#wtop .pill{white-space:nowrap;padding:8px 11px;font-size:13px}#wtop>div{gap:6px!important}
 .cm .rb.modt{background:#0fb9d0}.cm .rb.guide{background:#1f8b4c}.cm .rb.guidet{background:#2fbf6e}
-.ae{font-size:26px;width:38px;text-align:center;flex:none}#ach,#away,#patch{z-index:13}#ach .box2,#away .box2,#patch .box2{margin-bottom:10px}
-#burgerMenu{position:absolute;right:0;top:46px;min-width:195px;padding:8px;border-radius:20px;display:none;flex-direction:column;gap:4px;z-index:20}
+.ae{font-size:26px;width:38px;text-align:center;flex:none}
+#ach .box2,#away .box2,#patch .box2{margin-bottom:10px}
+#burgerMenu{position:absolute;right:0;top:46px;min-width:205px;max-height:70vh;overflow-y:auto;padding:8px;border-radius:20px;display:none;flex-direction:column;gap:4px;z-index:30}
 #burgerMenu.on{display:flex}
-#burgerMenu button{width:100%;text-align:left;padding:10px 12px;border-radius:14px;font-weight:800;font-size:13.5px;display:flex;align-items:center;gap:8px}
+#burgerMenu button{width:100%;text-align:left;padding:10px 12px;border-radius:14px;font-weight:800;font-size:13.5px;display:flex;align-items:center;gap:8px;white-space:nowrap}
 #burgerMenu button:active{background:rgba(13,43,62,.08)}
 </style>
 </head>
@@ -249,10 +246,10 @@ addEventListener('unhandledrejection',e=>{const r=e.reason;if(r&&/permission|PER
       <button class="ico" id="editBtn" title="Modifier mon île">✏️</button>
       <button class="ico" id="menuBtn" title="Menu">☰</button>
       <div id="burgerMenu" class="glass">
-        <button id="helpBtn">❓ Comment jouer</button>
-        <button id="patchBtn">📋 Nouveautés</button>
-        <button id="staffBtn" style="display:none">🛡️ Staff</button>
-        <button id="logoutBtn" style="display:none">🚪 Changer de compte</button>
+        <button id="helpBtn" type="button">❓ Comment jouer</button>
+        <button id="patchBtn" type="button">📋 Nouveautés</button>
+        <button id="staffBtn" type="button" style="display:none">🛡️ Staff</button>
+        <button id="logoutBtn" type="button" style="display:none">🚪 Changer de compte</button>
       </div>
     </div>
   </div>
@@ -379,8 +376,8 @@ window.ARCHIPEL_FIREBASE = {
   }};
 })();
 </script>
-<script src="archipel-1.js?v=12"></script>
-<script src="archipel-2.js?v=12"></script>
+<script src="archipel-1.js?v=13"></script>
+<script src="archipel-2.js?v=13"></script>
 <script>
 addEventListener('load',()=>setTimeout(()=>{if(!window.__A1||!window.__A2){const d=document.createElement('div');d.style.cssText='position:fixed;left:8px;right:8px;top:8px;z-index:99;background:#7a1d12;color:#fff;font:700 13px/1.35 system-ui;padding:10px 12px;border-radius:10px';d.textContent='⚠️ Fichier manquant ou incomplet : '+(!window.__A1?'archipel-1.js ':'')+(!window.__A2?'archipel-2.js':'')+' (recharge, ou renvoie ces fichiers sur GitHub)';document.body.appendChild(d)}},1500))
 </script>
