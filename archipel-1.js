@@ -145,13 +145,13 @@ const ISL = (() => {
       body+=`<g class="itm" data-i="${i}" transform="${tr} scale(${it.f?-s:s} ${s})"><circle cx="0" cy="-10" r="20" fill="#000" opacity="0" data-hit="1"/>${b}${L>1?`<g transform="translate(0 12) scale(${it.f?-1:1} 1)" pointer-events="none"><rect x="-11" y="-6" width="22" height="12" rx="6" fill="#ffb347" stroke="#fff" stroke-width="1.5"/><text y="3" text-anchor="middle" font-size="8.5" font-weight="900" fill="#fff">Nv${L}</text></g>`:''}</g>`;
       if(g)glow+=`<g transform="${tr} scale(${s})">${g}</g>`;
     }
-    const tint=c.tm==='night'?'<rect x="-240" y="-240" width="480" height="480" fill="#0b1e3b" opacity=".28" pointer-events="none"/>':c.tm==='sunset'?'<rect x="-240" y="-240" width="480" height="480" fill="#ff8c42" opacity=".14" pointer-events="none"/>':'';
     const sd=opt.noRipple?'':`<path class="rip" d="${pathFor(c,1.18)}" fill="none" stroke="#fff" stroke-width="2.5"/>`;
     let land=`<path d="${pathFor(c,1.3)}" fill="${p.shallow}" opacity=".45"/>${sd}<path d="${pathFor(c,1.1)}" fill="#fff" opacity=".55"/>`+
       `<path d="${pathFor(c,1,0,10)}" fill="${p.cliff}"/><path d="${pathFor(c)}" fill="${p.sand}"/>`+
       `<path d="${pathFor(c,.82,0,-1)}" fill="${p.grassD}"/><path d="${pathFor(c,.8,0,-3)}" fill="${p.grass}"/><path d="${pathFor(c,.5,-6,-9)}" fill="#fff" opacity=".14"/>`;
     if(c.sh==='atoll')land+=`<path d="${pathFor(c,.5,0,2)}" fill="#fff" opacity=".6"/><path d="${pathFor(c,.46,0,3)}" fill="${p.shallow}"/>`;
     if(c.bi==='volcano')land+=`<path d="M-26 -4L-10-34Q0-40 10-34L26-4Z" fill="#3b2f36"/><path d="M-10-34Q0-28 10-34Q0-42-10-34Z" fill="#ff6a3d"/>`;
+    const tint=c.tm==='night'?`<path d="${pathFor(c,1.35)}" fill="#0b1e3b" opacity=".28" pointer-events="none"/>`:c.tm==='sunset'?`<path d="${pathFor(c,1.35)}" fill="#ff8c42" opacity=".14" pointer-events="none"/>`:'';
     return`<g>${land}${body}${tint}</g>${glow?`<g opacity=".85" pointer-events="none">${glow}</g>`:''}`;
   }
 
