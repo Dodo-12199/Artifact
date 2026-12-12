@@ -17,12 +17,30 @@ const Game=(()=>{
     monument:{n:'Monument',lv:8,c:{w:300,s:300,f:150},max:1,d:'+20 % d\'XP et +5 ⭐'}
   };
   const DECOR={palm:1,oak:1,pine:1,rocks:1,flowers:1,flag:1,cherry:2,cactus:2,fire:2,boat:2,tent:3,pond:3};
+  /* Îlots neutres à conquérir autour de ton île : +2 habitants max et +15 % d'une ressource chacun */
+  const ISLETS=[
+    {n:'Îlot du Pêcheur',bi:'tropical',r:'f',lv:4,guard:30},
+    {n:'Îlot de la Forêt',bi:'autumn',r:'w',lv:6,guard:60},
+    {n:'Îlot Rocheux',bi:'desert',r:'s',lv:8,guard:100},
+    {n:'Îlot des Cerisiers',bi:'sakura',r:'w',lv:11,guard:150},
+    {n:'Îlot Gelé',bi:'winter',r:'f',lv:14,guard:210},
+    {n:'Îlot du Volcan',bi:'volcano',r:'s',lv:17,guard:280}
+  ];
+  const ISP={tropical:['palm','palm'],autumn:['oak','pine'],winter:['pine','pine'],desert:['cactus','rocks'],sakura:['cherry','cherry'],volcano:['rocks','rocks']};
+  const isletCfg=(i,done)=>{const d=ISLETS[i],p=ISP[d.bi],it=[{t:p[0],x:-26,y:-12,f:0,s:1},{t:p[1],x:24,y:-16,f:1,s:1},{t:'flowers',x:-4,y:22,f:0,s:.9}];
+    if(done)it.push({t:'house',x:2,y:-4,f:0,s:.9},{t:'flag',x:34,y:12,f:0,s:.9});else it.push({t:'tent',x:2,y:-4,f:0,s:.9},{t:'fire',x:32,y:12,f:0,s:.9});
+    return ISL.sanitize({n:d.n,seed:700+i*37,sh:'round',sz:70,rg:35,bi:d.bi,tm:'day',it})};
+  const satList=(co,own)=>{co=Array.isArray(co)?co:[];const out=[];
+    ISLETS.forEach((d,i)=>{const c=co.includes(i);
+      if(c)out.push({i,st:'own',cfg:isletCfg(i,true),lb:'🏴 '+d.n});
+      else if(own){const open=g.lvl>=d.lv&&(i===0||co.includes(i-1));out.push({i,st:open?'free':'lock',cfg:isletCfg(i,false),lb:open?`⚔️ ${d.n} · garde ${d.guard}`:`🔒 Niv ${d.lv}`})}});
+    return out};
   const WAR_LVL=6,H=3600e3;
   const hooks={refreshCfg:()=>{},theirCont:()=>0,cfg:()=>({it:[],bi:'tropical'}),addItem:()=>false,event:()=>{},toast:()=>{},changed:()=>{}};
   const need=l=>Math.round(T.curveK*Math.pow(l,T.curveP));
   const num=(v,d,a=0,b=1e9)=>{v=+v;return isFinite(v)?Math.min(b,Math.max(a,v)):d};
   let g=fresh();
-  function fresh(){return{v:1,lvl:1,xp:0,res:{w:T.start.w,s:T.start.s,f:T.start.f},job:{w:1,s:1,f:1},pop:3,sol:0,pres:0,t:Date.now(),prod:0,shield:0,rt:0,ally:[],reqs:{},duel:null,seen:[],log:[],q:0,gifts:0,dl:0,st:0,evT:0,buff:null,offer:null,dw:0,ww:0,pt:0,pj:{},cont:{},ac:{},ti:'',upg:0,msg:0}}
+  function fresh(){return{v:1,lvl:1,xp:0,res:{w:T.start.w,s:T.start.s,f:T.start.f},job:{w:1,s:1,f:1},pop:3,sol:0,pres:0,t:Date.now(),prod:0,shield:0,rt:0,ally:[],reqs:{},duel:null,seen:[],log:[],q:0,gifts:0,dl:0,st:0,evT:0,buff:null,offer:null,dw:0,ww:0,pt:0,pj:{},cont:{},ac:{},ti:'',upg:0,msg:0,co:[],ct:0}}
   function clean(o){
     if(!o||typeof o!=='object')return fresh();const d=fresh();
     d.lvl=num(o.lvl,1,1,99)|0;d.xp=num(o.xp,0,0,1e8);d.pop=num(o.pop,3,1,60)|0;d.sol=Math.min(Math.max(0,d.pop-1),num(o.sol,0,0,60)|0);d.pres=num(o.pres,0,0,1e7)|0;
@@ -35,7 +53,7 @@ const Game=(()=>{
     const mp=m=>m&&typeof m==='object'?Object.fromEntries(Object.entries(m).slice(0,8).map(([k,v])=>[String(k).slice(0,64),num(v,0,0,1e7)])):{};
     d.pj=mp(o.pj);d.cont=mp(o.cont);
     d.ac=o.ac&&typeof o.ac==='object'?Object.fromEntries(Object.entries(o.ac).slice(0,60).map(([k,v])=>[String(k).slice(0,20),num(v,1,0,Date.now()+864e5*3650)])):{};
-    d.ti=String(o.ti||'').replace(/[<>]/g,'').slice(0,20);d.upg=num(o.upg,0,0,1e5)|0;d.msg=num(o.msg,0,0,1e7)|0;
+    d.ti=String(o.ti||'').replace(/[<>]/g,'').slice(0,20);d.upg=num(o.upg,0,0,1e5)|0;d.msg=num(o.msg,0,0,1e7)|0;d.co=Array.isArray(o.co)?[...new Set(o.co.map(x=>x|0).filter(x=>x>=0&&x<6))]:[];d.ct=num(o.ct,0,0,Date.now()+864e5);
     d.buff=o.buff&&+o.buff.until>Date.now()?{m:num(o.buff.m,1,.3,3),until:num(o.buff.until,0,0,Date.now()+864e5),n:String(o.buff.n||'').replace(/[<>]/g,'').slice(0,30)}:null;
     const off=o.offer;d.offer=off&&off.gv&&off.gt&&+off.until>Date.now()&&'wsf'.includes(off.gv.r)&&'wsf'.includes(off.gt.r)?{gv:{r:off.gv.r,n:num(off.gv.n,0,0,999)|0},gt:{r:off.gt.r,n:num(off.gt.n,0,0,999)|0},until:num(off.until,0,0,Date.now()+864e5)}:null;
     d.q=num(o.q,0,0,99)|0;d.gifts=num(o.gifts,0,0,1e6)|0;
@@ -43,13 +61,13 @@ const Game=(()=>{
     d.log=Array.isArray(o.log)?o.log.slice(0,12).map(l=>({t:num(l&&l.t,0,0,Date.now()+864e5),m:String(l&&l.m||'').replace(/[<>]/g,'').slice(0,120)})):[];
     return d;
   }
-  const pub=o=>{const c=clean(o);return{lvl:c.lvl,pres:c.pres,sol:c.sol,res:c.res,shield:c.shield,ally:c.ally,pop:c.pop,prod:c.prod,ti:c.ti}};
+  const pub=o=>{const c=clean(o);return{lvl:c.lvl,pres:c.pres,sol:c.sol,res:c.res,shield:c.shield,ally:c.ally,pop:c.pop,prod:c.prod,ti:c.ti,co:c.co}};
   const cnt=t=>(hooks.cfg().it||[]).filter(i=>i.t===t).length;
   const eff=t=>(hooks.cfg().it||[]).reduce((a,i)=>i.t===t?a+(1+(i.l||1))/2:a,0);
-  const maxPop=()=>3+Math.floor(2*eff('house')),capSol=()=>Math.floor(4*eff('barracks')),ships=()=>cnt('warship'),cap=()=>150+40*g.lvl,workers=()=>g.pop-g.sol;
+  const maxPop=()=>3+Math.floor(2*eff('house'))+2*g.co.length,capSol=()=>Math.floor(4*eff('barracks')),ships=()=>cnt('warship'),cap=()=>150+40*g.lvl,workers=()=>g.pop-g.sol;
   const idle=()=>workers()-g.job.w-g.job.s-g.job.f;
   const mult=r=>{
-    let m=1+(r==='f'?.3*eff('windmill'):.25*eff('dock'))+.05*g.ally.length+.1*eff('market')+(BIO[hooks.cfg().bi]===r?T.biome:0);
+    let m=1+(r==='f'?.3*eff('windmill'):.25*eff('dock'))+.05*g.ally.length+.1*eff('market')+(BIO[hooks.cfg().bi]===r?T.biome:0)+.15*g.co.filter(i=>ISLETS[i].r===r).length;
     if(g.buff&&Date.now()<g.buff.until)m*=g.buff.m;return m;
   };
   const rate=r=>g.job[r]*BASE[r]*mult(r)/60;
@@ -80,7 +98,9 @@ const Game=(()=>{
     {t:'Construis le Monument',tab:'craft',c:BUILD.monument.c,ok:()=>cnt('monument')>=1,xp:300},
     {t:'Atteins le niveau 10',tab:'pop',ok:()=>g.lvl>=10,xp:0},
     {t:'Améliore un bâtiment au niveau 2',tab:'craft',ok:()=>maxBl()>=2,xp:100},
-    {t:'Améliore un bâtiment au niveau 3',tab:'craft',ok:()=>maxBl()>=3,xp:200}
+    {t:'Améliore un bâtiment au niveau 3',tab:'craft',ok:()=>maxBl()>=3,xp:200},
+    {t:'Conquiers ton premier îlot (menu Armée)',tab:'army',ok:()=>g.co.length>=1,xp:150},
+    {t:'Conquiers 3 îlots',tab:'army',ok:()=>g.co.length>=3,xp:300}
   ];
   function checkQuest(){
     let n=0;
@@ -122,7 +142,9 @@ const Game=(()=>{
     {id:'prod5k',e:'📦',n:'Magnat',d:'Produis 5 000 ressources',ti:'Magnat',ok:()=>g.prod>=5000,xp:150},
     {id:'streak7',e:'📅',n:'Fidèle',d:'Série de 7 jours de bonus',ti:'Fidèle',ok:()=>g.st>=7,xp:100},
     {id:'chat25',e:'💬',n:'Bavard',d:'Écris 25 messages dans le chat',ti:'Bavard',ok:()=>g.msg>=25,xp:60},
-    {id:'pres100',e:'⭐',n:'Légende',d:'Atteins 100 ⭐',ti:'Légende',ok:()=>g.pres>=100,xp:300}
+    {id:'pres100',e:'⭐',n:'Légende',d:'Atteins 100 ⭐',ti:'Légende',ok:()=>g.pres>=100,xp:300},
+    {id:'isl1',e:'🏴',n:'Colon',d:'Conquiers un îlot',ti:'Colon',ok:()=>g.co.length>=1,xp:80},
+    {id:'isl6',e:'🗺️',n:'Cartographe',d:'Conquiers les 6 îlots',ti:'Cartographe',ok:()=>g.co.length>=6,xp:300}
   ];
   const titleOf=id=>{const a=ACH.find(x=>x.id===id);return a?a.ti:''};
   function checkAch(){
@@ -303,6 +325,26 @@ const Game=(()=>{
     hooks.event(uid,'raid',{win:false,defLoss});const m='⚔️ Défaite… tes troupes se replient';log(m);done();return ok(m);
   }
 
+  const conquerChance=i=>{const d=ISLETS[i],a=atk();return a>0&&d?Math.max(0,Math.min(1,(1.15*a-d.guard)/(.3*a))):0};
+  function conquerCheck(i){
+    const d=ISLETS[i],now=Date.now();if(!d)return no('Îlot inconnu');
+    if(g.co.includes(i))return no('Déjà conquis');
+    if(g.lvl<d.lv)return no(`Niveau ${d.lv} requis`);
+    if(i>0&&!g.co.includes(i-1))return no('Conquiers d\'abord l\'îlot précédent');
+    if(now<g.ct)return no(`Tes troupes se reposent (${Math.ceil((g.ct-now)/6e4)} min)`);
+    if(atk()<=0)return no('Entraîne des soldats ou construis des navires');
+    return ok('');
+  }
+  function conquer(i){
+    const c=conquerCheck(i);if(!c.ok)return c;const d=ISLETS[i],A=atk()*(.85+Math.random()*.3);
+    g.ct=Date.now()+20*60e3;
+    if(A>=d.guard){
+      g.co.push(i);g.pres+=3+2*i;gainXp(d.guard*1.5);const m=`🏴 ${d.n} conquis ! +2 habitants max · +15 % ${R[d.r]}`;log(m);hooks.toast(m);hooks.refreshCfg();done();return ok(m);
+    }
+    const lost=Math.round(g.sol*.15);g.sol=Math.max(0,g.sol-lost);fix();gainXp(10);
+    const m=`⚔️ Échec devant ${d.n}… (${Math.round(A)} contre ${d.guard}). ${lost} soldat(s) perdu(s).`;log(m);done();return no(m);
+  }
+
   function handleEvent(e){
     if(!e||!e.id||g.seen.includes(e.id))return;g.seen.unshift(e.id);g.seen.length=Math.min(g.seen.length,40);
     const d=e.d||{},who=String(e.fn||'Un joueur').replace(/[<>]/g,'').slice(0,14),from=String(e.from||'').slice(0,64);
@@ -326,6 +368,7 @@ const Game=(()=>{
 
   return{T,BIO,PT,defOf,day,dailyReady,claimDaily,roll,acceptOffer,refuseOffer,projInfo,contribute,hooks,need,clean,pub,fresh,tick,rate,mult,cap,maxPop,capSol,ships,atk,def,workers,idle,cnt,BUILD,DECOR,R,RN,JOBS,BASE,WAR_LVL,unlocked,
     recruit,setJob,build,buildCheck,train,gift,allyReq,allyAccept,refuse,allyBreak,duelReq,duelAccept,war,warCheck,handleEvent,
+    ISLETS,satList,isletCfg,conquer,conquerCheck,conquerChance,
     quest:()=>QUESTS[g.q]||null,checkQuest,ACH,titleOf,setTitle,upInfo,upgrade,upCost,BL,eff,
     get g(){return g},load(o){g=clean(o);fix();return g},export(){const o=JSON.parse(JSON.stringify(g));for(const r of'wsf')o.res[r]=Math.round(o.res[r]*10)/10;o.xp=Math.round(o.xp*10)/10;o.prod=Math.round(o.prod);return o}};
 })();
@@ -362,8 +405,8 @@ const Game=(()=>{
   }
   function refresh(){
     const list=[],used=new Set(),mk=myKey();
-    for(const[u,v]of dbIsl){used.add(u);const mine=u===mk&&me.cfg;list.push({uid:u,cfg:mine?me.cfg:v.cfg,slot:mine?me.slot:v.slot,owner:mine?me.name:v.owner,me:u===mk,lvl:u===mk?Game.g.lvl:v.g&&v.g.lvl,ti:Game.titleOf(u===mk?Game.g.ti:v.g&&v.g.ti),pop:u===mk?Game.g.pop:v.g&&v.g.pop,sol:u===mk?Game.g.sol:v.g&&v.g.sol,job:u===mk?Game.g.job:null})}
-    if(me.cfg&&me.entered&&!used.has(mk)){used.add(mk);list.push({uid:mk,cfg:me.cfg,slot:me.slot,owner:me.name,me:true,lvl:Game.g.lvl,ti:Game.titleOf(Game.g.ti),pop:Game.g.pop,sol:Game.g.sol,job:Game.g.job})}
+    for(const[u,v]of dbIsl){used.add(u);const mine=u===mk&&me.cfg;list.push({uid:u,cfg:mine?me.cfg:v.cfg,slot:mine?me.slot:v.slot,owner:mine?me.name:v.owner,me:u===mk,lvl:u===mk?Game.g.lvl:v.g&&v.g.lvl,ti:Game.titleOf(u===mk?Game.g.ti:v.g&&v.g.ti),pop:u===mk?Game.g.pop:v.g&&v.g.pop,sol:u===mk?Game.g.sol:v.g&&v.g.sol,job:u===mk?Game.g.job:null,sat:Game.satList(u===mk?Game.g.co:v.g&&v.g.co,u===mk)})}
+    if(me.cfg&&me.entered&&!used.has(mk)){used.add(mk);list.push({uid:mk,cfg:me.cfg,slot:me.slot,owner:me.name,me:true,lvl:Game.g.lvl,ti:Game.titleOf(Game.g.ti),pop:Game.g.pop,sol:Game.g.sol,job:Game.g.job,sat:Game.satList(Game.g.co,true)})}
     const on=new Set();
     for(const p of peers.values()){const k=p.uid||p.sid;on.add(k);if(p.cfg&&!used.has(k)){used.add(k);list.push({uid:k,cfg:p.cfg,slot:p.slot,owner:p.name,me:false})}}
     if(me.entered){on.add(mk);World.setIslands(list);World.setOnline(on)}
@@ -924,6 +967,9 @@ const Chat=(()=>{
     else h+=`<div class="muted">⚔️ Guerres ouvertes : tu peux attaquer des îles de niveau ${g.lvl-3} à ${g.lvl+3} (≥ ${Game.WAR_LVL}).</div>`;
     if(g.shield>now)h+=`<div class="muted">🛡️ Bouclier de repos : encore ${ago(g.shield-now)}</div>`;
     if(g.rt>now)h+=`<div class="muted">💤 Troupes au repos : ${ago(g.rt-now)}</div>`;
+    h+=`</div><div class="box2"><h4>🏝️ Îlots à conquérir <span class="tag">${g.co.length}/${Game.ISLETS.length}</span></h4><div class="muted">Chaque îlot conquis donne +2 habitants max et +15 % d'une ressource : plus de place pour ton peuple ! Ton attaque : <b>${Game.atk()}</b>.</div>`;
+    Game.ISLETS.forEach((d,i)=>{const c=g.co.includes(i),lv=g.lvl<d.lv,pv=i>0&&!g.co.includes(i-1),lock=!c&&(lv||pv),ch=Game.conquerChance(i);
+      h+=`<div class="bd ${lock?'lk':''}"><span class="ae">${c?'🏴':lock?'🔒':'🏝️'}</span><div class="t"><b>${d.n}</b><span class="muted">+2 👥 · +15 % ${R[d.r]} · garde ${d.guard}${c?' · conquis':lv?` · niveau ${d.lv} requis`:pv?' · conquiers le précédent':` · ${Math.round(ch*100)} % de réussite`}</span></div>${c?'<span class="tag">✓</span>':lock?'':`<button class="btn ${ch>0?'pri':'sec'} sm" data-a="conq" data-i="${i}">${armed==='i'+i?'Confirmer ⚔️ ?':'⚔️ Conquérir'}</button>`}</div>`});
     return h+'</div>';
   }
   function dip(){
@@ -990,6 +1036,9 @@ const Chat=(()=>{
             if(r.ok){const o=World.isl.get(Net.key());if(o){World.focus(o.x,o.y+10,1.1);setTimeout(()=>World.fx('✨',o.x+x,o.y+y-30),350)}}hud();Net.save(true)}});
         return}
       case'train':res=Game.train();break;
+      case'conq':{const i=+d.i,chk=Game.conquerCheck(i);if(!chk.ok){res=chk;break}
+        if(armed!=='i'+i){armed='i'+i;clearTimeout(armT);armT=setTimeout(()=>{armed=null;render()},4000);render();return}
+        armed=null;res=Game.conquer(i);break}
       case'up':res=Game.upgrade(d.k);break;
       case'offerOk':res=Game.acceptOffer();break;
       case'offerNo':res=Game.refuseOffer();break;
@@ -1010,6 +1059,8 @@ const Chat=(()=>{
     hud();render();Net.save(true);
   });
 
+  World.cb.islet=i=>{const d=Game.ISLETS[i];if(d)toast(g0().co.includes(i)?`🏴 ${d.n} : conquis`:`🏝️ ${d.n} · garde ${d.guard}`);openDr('army')};
+  const g0=()=>G();
   const s0=World.cb.sea,i0=World.cb.island;
   World.cb.sea=(x,y)=>{closeBurger();closeDr();s0(x,y)};
   World.cb.island=u=>{closeBurger();closeDr();i0(u);const o=Net.others().find(x=>x.uid===u);if(o&&o.g)$('#cSub').textContent+=` · Niv ${o.g.lvl} · ⭐ ${o.g.pres}`};
