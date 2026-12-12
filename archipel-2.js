@@ -525,8 +525,8 @@ const Game=(()=>{
     go(n||('Marin'+(Math.random()*900+100|0)));
   };
   if(window.ARCHIPEL_LOGIN){
-    $('#pwIn').style.display='block';$('#logoutBtn').style.display='';
-    $('#logoutBtn').onclick=async()=>{try{await ArchipelAuth.logout()}catch(e){}location.reload()};
+    if($('#logoutBtn')){$('#logoutBtn').style.display='';$('#logoutBtn').onclick=async()=>{try{await ArchipelAuth.logout()}catch(e){}location.reload()}}
+    $('#pwIn').style.display='block';
     setStatus(false,'Connecte-toi (ou crée ton compte) pour jouer');
     ArchipelAuth.restore().then(p=>{if(p){signedIn=true;$('#nameIn').value=p;$('#nameIn').readOnly=true;$('#pwIn').style.display='none';setStatus(true,'Connecté : '+p)}}).catch(()=>{});
   }
@@ -588,6 +588,7 @@ const Chat=(()=>{
     if(raw===null)return null;
     return cleanReason(raw);
   }
+  const closeBurger=()=>{const m=$('#burgerMenu');if(m)m.classList.remove('on')};
 
   /* ---- affichage du chat ---- */
   function renderChat(){
@@ -617,9 +618,10 @@ const Chat=(()=>{
   function badgeUpd(){const b=$('#chatBadge');b.textContent=unread>9?'9+':unread;b.classList.toggle('on',unread>0&&!open)}
   function staffBadgeUpd(){
     const btn=$('#staffBtn');if(!btn)return;
-    btn.replaceChildren('🛡️');
+    const n=reports.size;
+    btn.textContent=n?`🛡️ Staff (${n})`:'🛡️ Staff';
   }
-  function openChat(){if($('#dr').classList.contains('on'))$('#drX').click();open=true;$('#chat').classList.add('on');$('#chatList').dataset.init='';unread=0;lastSeen=msgs.length?msgs[msgs.length-1].ts:now();badgeUpd();renderChat()}
+  function openChat(){closeBurger();if($('#dr').classList.contains('on'))$('#drX').click();open=true;$('#chat').classList.add('on');$('#chatList').dataset.init='';unread=0;lastSeen=msgs.length?msgs[msgs.length-1].ts:now();badgeUpd();renderChat()}
   function closeChat(){open=false;$('#chat').classList.remove('on');exp=null;$('#chatIn').blur()}
   function send(){
     const i=$('#chatIn'),t=clean(i.value);if(!t||!db)return;
@@ -745,7 +747,7 @@ const Chat=(()=>{
     $('#stBody').innerHTML=h;
   }
   $('#stTabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b){stTab=b.dataset.t;confirmClear=false;renderStaff()}});
-  $('#staffBtn').onclick=()=>{confirmClear=false;$('#staff').classList.add('on');renderStaff()};
+  $('#staffBtn').onclick=()=>{closeBurger();confirmClear=false;$('#staff').classList.add('on');renderStaff()};
   $('#stX').onclick=()=>{confirmClear=false;$('#staff').classList.remove('on')};
   $('#stBody').addEventListener('click',e=>{
     const b=e.target.closest('[data-s]');if(!b)return;const a=b.dataset.s,d=b.dataset;
@@ -792,7 +794,7 @@ const Chat=(()=>{
     setInterval(()=>{if(open)inputState();if($('#staff').classList.contains('on')&&++tick%5===0)renderStaff()},1000);
   }
   const t0=setInterval(()=>{if(window.Net&&Net.db&&Net.db()&&Net.me.uid){clearInterval(t0);init()}},400);
-  return{close:()=>open&&closeChat(),badge,role:u=>{const s=staff.get(u);return s&&RANK[s.r]?s.r:null},myRole};
+  return{close:()=>open&&closeChat(),closeBurger,badge,role:u=>{const s=staff.get(u);return s&&RANK[s.r]?s.r:null},myRole};
 })();
 
 /* ===== Archipel – interface de jeu : HUD + tiroir Peuple / Craft / Armée / Diplo ===== */
@@ -801,6 +803,14 @@ const Chat=(()=>{
   let rt=0,tab='pop',open=false,busy=false,busyT,armed=null,armT,n=0,tipped=false;
   const cost=c=>'<span class="cost">'+Object.entries(c).map(([r,v])=>`<span class="${G().res[r]>=v?'':'no'}">${R[r]} ${v}</span>`).join('')+'</span>';
   const ago=ms=>{const m=Math.max(1,Math.ceil(ms/6e4));return m>=60?Math.floor(m/60)+' h '+(m%60)+' min':m+' min'};
+  const closeBurger=()=>{const m=$('#burgerMenu');if(m)m.classList.remove('on')};
+  const toggleBurger=()=>{
+    const m=$('#burgerMenu');if(!m)return;
+    const willOpen=!m.classList.contains('on');
+    if(willOpen){window.Chat&&Chat.close();closeDr()}
+    m.classList.toggle('on',willOpen);
+  };
+  document.addEventListener('click',e=>{const m=$('#burgerMenu'),b=$('#menuBtn');if(m&&m.classList.contains('on')&&!m.contains(e.target)&&(!b||!b.contains(e.target)))m.classList.remove('on')});
 
   function hud(){
     const g=G(),cap=Game.cap();
@@ -889,9 +899,13 @@ const Chat=(()=>{
     if(!open)return;const st=$('#dbody').scrollTop;
     $('#dbody').innerHTML={pop,craft,army,dip}[tab]();$('#dbody').scrollTop=st;
   }
-  function openDr(t){window.Chat&&Chat.close();tab=t;open=true;$('#dr').classList.add('on');$('#world').classList.add('dropen');
+  function openDr(t){closeBurger();window.Chat&&Chat.close();tab=t;open=true;$('#dr').classList.add('on');$('#world').classList.add('dropen');
     for(const b of $('#dtabs').children)b.classList.toggle('on',b.dataset.t===t);render();$('#dbody').scrollTop=0}
   function closeDr(){open=false;$('#dr').classList.remove('on');$('#world').classList.remove('dropen')}
+
+  $('#menuBtn')&&($('#menuBtn').onclick=toggleBurger);
+  $('#patchBtn')&&($('#patchBtn').onclick=()=>{closeBurger();$('#patch')&&$('#patch').classList.add('on')});
+  $('#patchX')&&($('#patchX').onclick=()=>$('#patch')&&$('#patch').classList.remove('on'));
 
   $('#cityBtn').onclick=()=>open&&tab==='pop'?closeDr():openDr('pop');
   $('#dipBtn').onclick=()=>open&&tab==='dip'?closeDr():openDr('dip');
@@ -936,8 +950,8 @@ const Chat=(()=>{
 
   /* fermer le tiroir quand on touche la carte + infos sur la fiche d'île */
   const s0=World.cb.sea,i0=World.cb.island;
-  World.cb.sea=(x,y)=>{closeDr();s0(x,y)};
-  World.cb.island=u=>{closeDr();i0(u);const o=Net.others().find(x=>x.uid===u);if(o&&o.g)$('#cSub').textContent+=` · Niv ${o.g.lvl} · ⭐ ${o.g.pres}`};
+  World.cb.sea=(x,y)=>{closeBurger();closeDr();s0(x,y)};
+  World.cb.island=u=>{closeBurger();closeDr();i0(u);const o=Net.others().find(x=>x.uid===u);if(o&&o.g)$('#cSub').textContent+=` · Niv ${o.g.lvl} · ⭐ ${o.g.pres}`};
 
   setInterval(()=>{
     if(!$('#world').classList.contains('on'))return;
@@ -945,7 +959,7 @@ const Chat=(()=>{
     if(open&&!busy&&++n%5===0)render()}catch(e){console.error(e);window.dispatchEvent(new ErrorEvent('error',{message:'HUD : '+e.message,filename:'ui.js',lineno:0}))}
   },1000);
   /* bonus du jour + messages rapides */
-  $('#dailyBtn').onclick=()=>{const r=Game.claimDaily();toast(r.msg);hud();Net.save()};
+  $('#dailyBtn').onclick=()=>{closeBurger();const r=Game.claimDaily();toast(r.msg);hud();Net.save()};
   $('#quest').onclick=e=>{const t=e.currentTarget.dataset.tab;if(t)openDr(t)};
   $('#resP').onclick=()=>openDr('pop');
   /* ---- succès et titres ---- */
@@ -956,7 +970,7 @@ const Chat=(()=>{
       h+=`<div class="bd ${ok?'':'lk'}"><span class="ae">${a.e}</span><div class="t"><b>${esc(a.n)} ${ok?'<span class="tag">✓</span>':''}</b><span class="muted">${esc(a.d)} · titre « ${esc(a.ti)} »</span></div>${ok?(g.ti===a.id?'<span class="tag y">Équipé</span>':`<button class="btn pri sm" data-ti="${a.id}">Équiper</button>`):'<span class="muted">🔒</span>'}</div>`}
     $('#achBody').innerHTML=h+'</div>';
   }
-  $('#lvl').onclick=()=>{achRender();$('#ach').classList.add('on')};
+  $('#lvl').onclick=()=>{closeBurger();achRender();$('#ach').classList.add('on')};
   $('#achX').onclick=()=>$('#ach').classList.remove('on');
   $('#achBody').addEventListener('click',e=>{const b=e.target.closest('[data-ti]');if(!b)return;const r=Game.setTitle(b.dataset.ti);if(r.msg)toast(r.msg);achRender();hud();Net.save()});
   /* ---- résumé à la reconnexion ---- */
@@ -974,7 +988,7 @@ const Chat=(()=>{
     $('#awayBody').innerHTML=h;$('#away').classList.add('on');
   };
   $('#awayX').onclick=()=>$('#away').classList.remove('on');
-  const how=()=>{$('#myId').textContent=Net.me.uid||'(hors ligne)';$('#how').classList.add('on')};
+  const how=()=>{closeBurger();$('#myId').textContent=Net.me.uid||'(hors ligne)';$('#how').classList.add('on')};
   $('#helpBtn').onclick=how;
   $('#howOk').onclick=()=>$('#how').classList.remove('on');
   let shown=false;
