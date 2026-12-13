@@ -308,12 +308,12 @@ const World=(()=>{
   }
 
   const VC={w:['#a0693d','#7a4e2d'],s:['#8a96a3','#f2c14e'],f:['#3a8fd1','#2a6fa8'],sol:['#d94a4a','#9aa5b1'],i:['#f2a65a',null]};
-  const vilSvg=k=>{const c=VC[k]||VC.i;return`<g class="vi"><ellipse rx="4.6" ry="1.6" fill="#000" opacity=".2"/><g class="vb"><rect x="-3" y="-10" width="6" height="8" rx="2.6" fill="${c[0]}"/><circle cy="-12.6" r="3.2" fill="#f6d2a8"/>${c[1]?`<path d="M-3.5-13.2a3.5 3.5 0 0 1 7 0z" fill="${c[1]}"/>`:''}</g></g>`};
+  const vilSvg=k=>{const c=VC[k]||VC.i;return`<g class="vi"><ellipse rx="4.6" ry="1.6" fill="#000" opacity=".2"/><text class="vt" y="-21" text-anchor="middle" font-size="9" display="none"></text><g class="vb"><rect x="-3" y="-10" width="6" height="8" rx="2.6" fill="${c[0]}"/><circle cy="-12.6" r="3.2" fill="#f6d2a8"/>${c[1]?`<path d="M-3.5-13.2a3.5 3.5 0 0 1 7 0z" fill="${c[1]}"/>`:''}</g></g>`};
   function mountVil(o){
     const old=o.g.querySelector('.vl');if(old)old.remove();
     const g=document.createElementNS(NS,'g');g.setAttribute('class','vl');g.setAttribute('pointer-events','none');
     g.innerHTML=o.vil.map(v=>vilSvg(v.k)).join('');
-    o.vil.forEach((v,i)=>{v.el=g.children[i];v.vb=v.el.querySelector('.vb');v.lastTr='';v.lastBob=''});
+    o.bub=0;o.vil.forEach((v,i)=>{v.i=i;v.el=g.children[i];v.vb=v.el.querySelector('.vb');v.vt=v.el.querySelector('.vt');v.lastTr='';v.lastBob='';v.bub=null;v.wd=0;if(v.hid)v.el.setAttribute('opacity',0)});
     o.g.insertBefore(g,o.lab);
   }
   function syncVil(o,d){
@@ -340,6 +340,46 @@ const World=(()=>{
     return h;
   }
   function hitSat(x,y){for(const o of isl.values())if(o.me&&o.sats)for(const s of o.sats)if(Math.hypot(x-s.x,y-s.y)<48)return s.i;return null}
+  /* ---- habitants : noms, traits, métiers visibles, phrases ---- */
+  const VN=['Marion','Louis','Jade','Hugo','Léna','Noé','Zélie','Théo','Maëlle','Gaspard','Iris','Basile','Anouk','Milo','Lola','Ezra','Capucine','Joseph','Mia','Oscar','Rose','Simon','Alba','Félix'];
+  const VT=[['joyeux','La vie est belle !'],['travailleur','Au travail !'],['rêveur','Je rêve d\'un grand voyage…'],['courageux','Prêt à défendre l\'île !'],['gourmand','J\'ai un petit creux…'],['timide','Euh… bonjour…']];
+  const VJ={w:'Bûcheron',s:'Mineur',f:'Pêcheur',sol:'Soldat',i:'Habitant'},TOOL={w:'🪓',s:'⛏️',f:'🎣'},TREES={palm:1,pine:1,oak:1,cherry:1};
+  const vh=(o,v)=>{let h=0;for(const c of String(o.g.dataset.uid)+':'+v.i)h=(h*31+c.charCodeAt(0))>>>0;return h};
+  const vName=(o,v)=>VN[vh(o,v)%VN.length],vTrait=(o,v)=>VT[(vh(o,v)>>>5)%VT.length];
+  const pk=a=>a[Math.random()*a.length|0];
+  function phrase(o,v){
+    const P=['Quelle belle île !','Salut capitaine !','On construit quoi aujourd\'hui ?','Le temps passe vite ici.','Vivement la récolte !'],bi=o.cfg.bi,tr=vTrait(o,v);
+    const J={w:['Encore un tronc !','Ça sent bon le bois.','Tchac !'],s:['Clang !','Du bon minerai !','Cette pierre est solide.'],f:['Ça mord !','Belle prise !','Le poisson abonde.'],sol:['Tout est calme.','Je garde l\'île !','Rien à signaler.']}[v.k]||[];
+    const B={winter:['Brr, il fait froid !'],desert:['Quelle chaleur !'],sakura:['Les cerisiers sont magnifiques.'],volcano:['Ce volcan me fait peur…'],tropical:['Ah, le soleil des tropiques !'],autumn:['Les feuilles sont jolies.']}[bi]||[];
+    let pool=[...P,...J,...J,...B,tr[1]];
+    if(o.cfg.tm==='night')pool=['Il se fait tard…','Je vais bientôt dormir.','Quelle belle nuit.'];
+    try{if(o.me&&window.Game){const g=Game.g,n=Date.now();
+      if(g.buff&&g.buff.until>n)pool=pool.concat(g.buff.m>1?['Quel beau temps !','On produit à toute vitesse !']:['Brr, quelle tempête !','Ça souffle fort…']);
+      if(['w','s','f'].some(r=>g.res[r]>=Game.cap()-1))pool=pool.concat(['Le stock est plein !','Il faudrait dépenser des ressources.'])}}catch(e){}
+    return pk(pool);
+  }
+  function sayVil(o,v,txt){
+    const t=String(txt||phrase(o,v)||'').slice(0,40);if(!t||!v.el)return;
+    if(v.bub)v.bub.remove();else o.bub=(o.bub||0)+1;
+    const wd=Math.max(40,t.length*5.5+14),g=document.createElementNS(NS,'g');g.setAttribute('pointer-events','none');v.bd=0;
+    g.innerHTML=`<rect x="${-wd/2}" y="-46" width="${wd}" height="17" rx="8.5" fill="#fff" stroke="rgba(8,50,80,.25)"/><path d="M-3-29L0-25L3-29Z" fill="#fff"/><text y="-37.5" text-anchor="middle" dominant-baseline="middle" font-size="9.5" font-weight="800" fill="#0d2b3e"></text>`;
+    g.querySelector('text').textContent=t;v.el.appendChild(g);v.bub=g;v.bl=4.5;
+  }
+  function pickSpot(o,v){
+    const it=o.cfg.it,pickI=f=>{const a=it.filter(f);return a.length?pk(a):null};let s=null,wk=0;
+    if(v.k==='w'){s=pickI(i=>TREES[i.t]);wk=s?1:0}
+    else if(v.k==='s'){s=pickI(i=>i.t==='rocks');wk=s?1:0}
+    else if(v.k==='f'){const th=Math.random()*6.283,r=ISL.radiusAt(o.cfg,th)*.72,[x,y]=ISL.clampIn(o.cfg,Math.cos(th)*r,Math.sin(th)*r);return[x,y,1]}
+    else if(v.k==='sol')s=pickI(i=>i.t==='barracks'||i.t==='watchtower');
+    if(s){const[x,y]=ISL.clampIn(o.cfg,s.x+(Math.random()*24-12),s.y+6+Math.random()*8);return[x,y,wk]}
+    const p=ISL.randomPoint(o.cfg);return[p[0],p[1],0];
+  }
+  function hitVil(x,y){
+    const R=Math.max(12,16/Math.max(.5,cam.z));let best=null,bd=1e9;
+    for(const o of isl.values()){if(!o.vil||o.vis===false)continue;
+      for(const v of o.vil){if(!v.el||v.hid)continue;const d=Math.hypot(x-(o.x+v.x),y-(o.y+v.y-8));if(d<R&&d<bd){bd=d;best={o,v}}}}
+    return best;
+  }
   function setIslands(list){
     const seen=new Set();
     for(const d of list){
@@ -436,8 +476,9 @@ const World=(()=>{
     ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=0;
     if(!ptrs.size){drag=false;svg.style.cursor='grab';
       if(down&&down.moved<9&&performance.now()-down.t<400){
-        const[x,y]=toWorld(e.clientX,e.clientY),u=hitIsland(x,y),si=u?null:hitSat(x,y);
-        if(si!=null){cb.islet&&cb.islet(si)}else if(u){sel=u;cb.island&&cb.island(u)}else{sel=null;cb.sea&&cb.sea(x,y)}}
+        const[x,y]=toWorld(e.clientX,e.clientY),hv=hitVil(x,y),u=hv?null:hitIsland(x,y),si=hv||u?null:hitSat(x,y);
+        if(hv){const{o,v}=hv,tr=vTrait(o,v),nm=vName(o,v);sayVil(o,v,'Salut ! Moi, c\'est '+nm);v.bt=20;toast(`🧑 ${nm} · ${VJ[v.k]||'Habitant'} · ${tr[0]}${o.me?'':' · île de '+(o.owner||'?')}`)}
+        else if(si!=null){cb.islet&&cb.islet(si)}else if(u){sel=u;cb.island&&cb.island(u)}else{sel=null;cb.sea&&cb.sea(x,y)}}
       down=null}
   };
   svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',up);
@@ -460,14 +501,28 @@ const World=(()=>{
       if(!o.vil||o.vis===false)continue;
       for(const v of o.vil){
         if(!v.el)continue;
-        if(v.w>0){v.w-=dt;v.mv=false}
-        else{const dx=v.tx==null?0:v.tx-v.x,dy=v.tx==null?0:v.ty-v.y,d=Math.hypot(dx,dy);
-          if(v.tx==null||d<2){v.w=1.2+Math.random()*3.5;const p=ISL.randomPoint(o.cfg);v.tx=p[0];v.ty=p[1];v.mv=false}
+        const night=o.cfg.tm==='night';
+        if(v.hid){if(night)continue;v.hid=false;v.el.setAttribute('opacity',1);v.w=Math.random()*2;v.tx=null}
+        if(v.w>0){v.w-=dt;v.mv=false;if(v.w<=0)v.work=0}
+        else{const has=v.tx!=null,dx=has?v.tx-v.x:0,dy=has?v.ty-v.y:0,d=Math.hypot(dx,dy);
+          if(!has||d<2){
+            if(has&&v.tw==='home'){v.hid=true;v.el.setAttribute('opacity',0);v.tx=null;if(v.bub){v.bub.remove();v.bub=null;o.bub--}continue}
+            if(has){v.w=v.tw==='work'?3+Math.random()*4:1.2+Math.random()*3.5;v.work=v.tw==='work'?1:0;v.tx=null;v.mv=false}
+            else if(night){const hs=o.cfg.it.filter(i=>i.t==='house');
+              if(hs.length){const h=pk(hs),[hx,hy]=ISL.clampIn(o.cfg,h.x,h.y+3);v.tx=hx;v.ty=hy;v.tw='home'}else v.w=2+Math.random()*4;
+              v.mv=false}
+            else{const[sx,sy,wk]=pickSpot(o,v);v.tx=sx;v.ty=sy;v.tw=wk?'work':'walk';v.mv=false}}
           else{const st=Math.min(d,17*dt);v.x+=dx/d*st;v.y+=dy/d*st;v.mv=true;v.dir=dx>0?1:-1}}
+        const wd=v.work&&TOOL[v.k]?TOOL[v.k]:'';
+        if(v.wd!==wd){v.wd=wd;if(v.vt){v.vt.textContent=wd;v.vt.setAttribute('display',wd?'':'none')}}
+        if(cam.z>.55){
+          if(v.bub){v.bl-=dt;const bd=(v.dir||1)>0?1:-1;if(v.bd!==bd){v.bd=bd;v.bub.setAttribute('transform',`scale(${(bd/1.15).toFixed(3)} ${(1/1.15).toFixed(3)})`)}if(v.bl<=0){v.bub.remove();v.bub=null;o.bub--}}
+          else{v.bt=(v.bt==null?3+Math.random()*25:v.bt)-dt;if(v.bt<=0){v.bt=16+Math.random()*26;if(!o.bub)sayVil(o,v)}}
+        }
         const tr=`translate(${v.x.toFixed(1)} ${v.y.toFixed(1)}) scale(${(v.dir||1)*1.15} 1.15)`;
         if(v.lastTr!==tr){v.lastTr=tr;v.el.setAttribute('transform',tr)}
-        const bob=v.mv?(-Math.abs(Math.sin(now/95+v.x))*1.8).toFixed(1):'0';
-        if(v.lastBob!==bob){v.lastBob=bob;v.vb.setAttribute('transform',bob==='0'?'':`translate(0 ${bob})`)}
+        const bob=v.mv?(-Math.abs(Math.sin(now/95+v.x))*1.8).toFixed(1):v.work&&cam.z>.5?'w'+Math.round(Math.sin(now/130)*6):'0';
+        if(v.lastBob!==bob){v.lastBob=bob;v.vb.setAttribute('transform',bob==='0'?'':bob[0]==='w'?`rotate(${bob.slice(1)})`:`translate(0 ${bob})`)}
       }
     }
     visT-=dt;
