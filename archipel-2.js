@@ -40,14 +40,18 @@ const Game=(()=>{
   const need=l=>Math.round(T.curveK*Math.pow(l,T.curveP));
   const num=(v,d,a=0,b=1e9)=>{v=+v;return isFinite(v)?Math.min(b,Math.max(a,v)):d};
   let g=fresh();
-  function fresh(){return{v:1,lvl:1,xp:0,res:{w:T.start.w,s:T.start.s,f:T.start.f},job:{w:1,s:1,f:1},pop:3,sol:0,pres:0,t:Date.now(),prod:0,shield:0,rt:0,ally:[],reqs:{},duel:null,seen:[],log:[],q:0,gifts:0,dl:0,st:0,evT:0,buff:null,offer:null,dw:0,ww:0,pt:0,pj:{},cont:{},ac:{},ti:'',upg:0,msg:0,co:[],ct:0}}
+  function fresh(){return{v:1,lvl:1,xp:0,res:{w:T.start.w,s:T.start.s,f:T.start.f},job:{w:1,s:1,f:1},pop:3,sol:0,pres:0,t:Date.now(),prod:0,shield:0,rt:0,ally:[],reqs:{},duel:null,seen:[],log:[],q:0,gifts:0,dl:0,st:0,evT:0,buff:null,offer:null,dw:0,ww:0,pt:0,pj:{},cont:{},ac:{},ti:'',upg:0,msg:0,co:[],ct:0,tr:null,trd:0}}
+  const TQ=[20,50,100],TH=12*H,TX=72*H;
+  const trOk=v=>v&&'wsf'.includes(v.gr)&&'wsf'.includes(v.wr)&&v.gr!==v.wr&&TQ.includes(+v.gn)&&TQ.includes(+v.wn);
+  const reqClean=v=>{const b={t:v&&v.t==='duel'?'duel':v&&v.t==='trade'?'trade':'ally',n:String(v&&v.n||'?').replace(/[<>]/g,'').slice(0,14),ts:num(v&&v.ts,0,0,Date.now()+864e5)};
+    if(b.t==='trade'){if(!trOk(v))return{t:'ally',n:b.n,ts:0};Object.assign(b,{id:String(v.id||'').slice(0,12),gr:v.gr,gn:+v.gn,wr:v.wr,wn:+v.wn})}return b};
   function clean(o){
     if(!o||typeof o!=='object')return fresh();const d=fresh();
     d.lvl=num(o.lvl,1,1,99)|0;d.xp=num(o.xp,0,0,1e8);d.pop=num(o.pop,3,1,60)|0;d.sol=Math.min(Math.max(0,d.pop-1),num(o.sol,0,0,60)|0);d.pres=num(o.pres,0,0,1e7)|0;
     d.t=num(o.t,Date.now(),1,Date.now()+1e4);d.prod=num(o.prod,0,0,1e9);d.shield=num(o.shield,0,0,Date.now()+864e5*7);d.rt=num(o.rt,0,0,Date.now()+864e5*7);
     for(const r of'wsf'){d.res[r]=num(o.res&&o.res[r],d.res[r],0,1e7);d.job[r]=num(o.job&&o.job[r],1,0,60)|0}
     d.ally=Array.isArray(o.ally)?o.ally.filter(x=>typeof x==='string'&&x.length<=64).slice(0,3):[];
-    d.reqs=o.reqs&&typeof o.reqs==='object'?Object.fromEntries(Object.entries(o.reqs).slice(0,10).map(([k,v])=>[String(k).slice(0,64),{t:v&&v.t==='duel'?'duel':'ally',n:String(v&&v.n||'?').replace(/[<>]/g,'').slice(0,14),ts:num(v&&v.ts,0,0,Date.now()+864e5)}])):{};
+    d.reqs=o.reqs&&typeof o.reqs==='object'?Object.fromEntries(Object.entries(o.reqs).slice(0,10).map(([k,v])=>[String(k).slice(0,64),reqClean(v)])):{};
     d.duel=o.duel&&typeof o.duel==='object'&&o.duel.w?{w:String(o.duel.w).slice(0,64),wn:String(o.duel.wn||'?').replace(/[<>]/g,'').slice(0,14),start:num(o.duel.start,0,0,1e9),until:num(o.duel.until,0,0,Date.now()+864e5*7),mine:o.duel.mine==null?null:num(o.duel.mine,0,0,1e7),theirs:o.duel.theirs==null?null:num(o.duel.theirs,0,0,1e7)}:null;
     d.dl=num(o.dl,0,0,1e7)|0;d.st=num(o.st,0,0,7)|0;d.evT=num(o.evT,0,0,Date.now()+864e5*7);d.dw=num(o.dw,0,0,1e6)|0;d.ww=num(o.ww,0,0,1e6)|0;d.pt=num(o.pt,0,0,1e6)|0;
     const mp=m=>m&&typeof m==='object'?Object.fromEntries(Object.entries(m).slice(0,8).map(([k,v])=>[String(k).slice(0,64),num(v,0,0,1e7)])):{};
@@ -56,6 +60,7 @@ const Game=(()=>{
     d.ti=String(o.ti||'').replace(/[<>]/g,'').slice(0,20);d.upg=num(o.upg,0,0,1e5)|0;d.msg=num(o.msg,0,0,1e7)|0;d.co=Array.isArray(o.co)?[...new Set(o.co.map(x=>x|0).filter(x=>x>=0&&x<6))]:[];d.ct=num(o.ct,0,0,Date.now()+864e5);
     d.buff=o.buff&&+o.buff.until>Date.now()?{m:num(o.buff.m,1,.3,3),until:num(o.buff.until,0,0,Date.now()+864e5),n:String(o.buff.n||'').replace(/[<>]/g,'').slice(0,30)}:null;
     const off=o.offer;d.offer=off&&off.gv&&off.gt&&+off.until>Date.now()&&'wsf'.includes(off.gv.r)&&'wsf'.includes(off.gt.r)?{gv:{r:off.gv.r,n:num(off.gv.n,0,0,999)|0},gt:{r:off.gt.r,n:num(off.gt.n,0,0,999)|0},until:num(off.until,0,0,Date.now()+864e5)}:null;
+    d.trd=num(o.trd,0,0,1e6)|0;d.tr=o.tr&&typeof o.tr==='object'&&o.tr.to&&trOk(o.tr)?{id:String(o.tr.id||'').slice(0,12),to:String(o.tr.to).slice(0,64),tn:String(o.tr.tn||'?').replace(/[<>]/g,'').slice(0,14),gr:o.tr.gr,gn:+o.tr.gn,wr:o.tr.wr,wn:+o.tr.wn,ts:num(o.tr.ts,Date.now(),1,Date.now()+1e4)}:null;
     d.q=num(o.q,0,0,99)|0;d.gifts=num(o.gifts,0,0,1e6)|0;
     d.seen=Array.isArray(o.seen)?o.seen.map(x=>String(x).slice(0,64)).slice(0,40):[];
     d.log=Array.isArray(o.log)?o.log.slice(0,12).map(l=>({t:num(l&&l.t,0,0,Date.now()+864e5),m:String(l&&l.m||'').replace(/[<>]/g,'').slice(0,120)})):[];
@@ -143,6 +148,7 @@ const Game=(()=>{
     {id:'streak7',e:'📅',n:'Fidèle',d:'Série de 7 jours de bonus',ti:'Fidèle',ok:()=>g.st>=7,xp:100},
     {id:'chat25',e:'💬',n:'Bavard',d:'Écris 25 messages dans le chat',ti:'Bavard',ok:()=>g.msg>=25,xp:60},
     {id:'pres100',e:'⭐',n:'Légende',d:'Atteins 100 ⭐',ti:'Légende',ok:()=>g.pres>=100,xp:300},
+    {id:'trade5',e:'⚖️',n:'Marchand',d:'Conclus 5 échanges avec des joueurs',ti:'Marchand',ok:()=>g.trd>=5,xp:100},
     {id:'isl1',e:'🏴',n:'Colon',d:'Conquiers un îlot',ti:'Colon',ok:()=>g.co.length>=1,xp:80},
     {id:'isl6',e:'🗺️',n:'Cartographe',d:'Conquiers les 6 îlots',ti:'Cartographe',ok:()=>g.co.length>=6,xp:300}
   ];
@@ -176,7 +182,7 @@ const Game=(()=>{
     let dt=(now-g.t)/1e3;g.t=now;if(!(dt>0))return 0;dt=Math.min(dt,12*3600);
     let prod=0;
     for(const r of'wsf'){const a=Math.min(rate(r)*dt,Math.max(0,cap()-g.res[r]));g.res[r]+=a;prod+=a}
-    g.prod+=prod;gainXp(prod*T.xp);duelCheck(now);projCheck();checkQuest();checkAch();return prod;
+    g.prod+=prod;gainXp(prod*T.xp);duelCheck(now);tradeCheck(now);projCheck();checkQuest();checkAch();return prod;
   }
 
   function recruit(){
@@ -285,6 +291,28 @@ const Game=(()=>{
     const until=Date.now()+24*H;g.duel={w:from,wn:q.n,start:g.prod,until,mine:null,theirs:null};
     hooks.event(from,'duel_ok',{until});log(`Défi accepté contre ${q.n}`);done();return ok('Défi lancé ! Résultat dans 24 h');
   }
+  function tradeReq(to,tn,gr,gn,wr,wn){
+    if(!to)return no('Cible invalide');if(g.tr)return no('Tu as déjà une offre en attente');
+    if(g.lvl<3)return no('Échanges dès le niveau 3');
+    if(!trOk({gr,gn,wr,wn}))return no('Offre invalide');
+    if(g.res[gr]<gn)return no('Pas assez de ressources');
+    const id=Math.random().toString(36).slice(2,10),ts=Date.now();
+    g.res[gr]-=gn;g.tr={id,to,tn:String(tn||'?').replace(/[<>]/g,'').slice(0,14),gr,gn,wr,wn,ts};
+    hooks.event(to,'trade_req',{id,gr,gn,wr,wn,ts});log(`Offre envoyée à ${g.tr.tn} : ${gn} ${R[gr]} contre ${wn} ${R[wr]}`);done();
+    return ok(`Offre envoyée : ${gn} ${R[gr]} contre ${wn} ${R[wr]} (tes ${R[gr]} sont mises de côté)`);
+  }
+  function tradeAccept(key){
+    const q=g.reqs[key],from=String(key).slice(2);if(!q||q.t!=='trade')return no('');
+    if(Date.now()>q.ts+TH){delete g.reqs[key];hooks.event(from,'trade_no',{id:q.id});done();return no('Offre expirée')}
+    if(g.res[q.wr]<q.wn)return no('Pas assez de ressources');
+    delete g.reqs[key];g.res[q.wr]-=q.wn;g.res[q.gr]+=q.gn;g.trd++;gainXp(10);
+    hooks.event(from,'trade_ok',{id:q.id});const m=`Échange conclu avec ${q.n} : +${q.gn} ${R[q.gr]} · −${q.wn} ${R[q.wr]}`;log(m);done();return ok(m);
+  }
+  function tradeRefuse(key){const q=g.reqs[key];delete g.reqs[key];if(q&&q.t==='trade')hooks.event(String(key).slice(2),'trade_no',{id:q.id});done()}
+  function tradeCheck(now){
+    for(const[k,q]of Object.entries(g.reqs))if(q.t==='trade'&&now>q.ts+TH){delete g.reqs[k];hooks.event(k.slice(2),'trade_no',{id:q.id})}
+    if(g.tr&&now>g.tr.ts+TX){g.res[g.tr.gr]+=g.tr.gn;log(`Offre à ${g.tr.tn} expirée : ressources rendues`);g.tr=null;done()}
+  }
   function duelCheck(now){
     const d=g.duel;if(!d)return;
     if(now>=d.until&&d.mine==null){d.mine=Math.round((g.prod-d.start)/Math.max(1,g.pop));hooks.event(d.w,'duel_res',{s:d.mine});log(`Défi terminé : ton score ${d.mine}`);done()}
@@ -353,6 +381,9 @@ const Game=(()=>{
       case'ally_req':if(from&&!g.ally.includes(from)){g.reqs[from]={t:'ally',n:who,ts:Date.now()};hooks.toast(`🤝 ${who} te propose une alliance`)}break;
       case'ally_ok':if(from&&g.ally.length<3&&!g.ally.includes(from))g.ally.push(from);gainXp(20);{const m=`🤝 ${who} accepte ton alliance !`;log(m);hooks.toast(m)}break;
       case'ally_end':g.ally=g.ally.filter(x=>x!==from);log(`${who} met fin à votre alliance`);break;
+      case'trade_req':if(from&&trOk(d)){g.reqs['t_'+from]={t:'trade',n:who,ts:num(d.ts,Date.now(),Date.now()-TH,Date.now()),id:String(d.id||'').slice(0,12),gr:d.gr,gn:+d.gn,wr:d.wr,wn:+d.wn};hooks.toast(`⚖️ ${who} te propose un échange`)}break;
+      case'trade_ok':if(g.tr&&g.tr.id===d.id&&g.tr.to===from){g.res[g.tr.wr]+=g.tr.wn;const m=`⚖️ ${who} accepte ton offre : +${g.tr.wn} ${R[g.tr.wr]}`;g.tr=null;g.trd++;gainXp(10);log(m);hooks.toast(m)}break;
+      case'trade_no':if(g.tr&&g.tr.id===d.id&&g.tr.to===from){g.res[g.tr.gr]+=g.tr.gn;const m=`⚖️ ${who} refuse l'offre : tes ${g.tr.gn} ${R[g.tr.gr]} te sont rendues`;g.tr=null;log(m);hooks.toast(m)}break;
       case'duel_req':if(from){g.reqs[from]={t:'duel',n:who,ts:Date.now()};hooks.toast(`🏁 ${who} te lance un défi de 24 h`)}break;
       case'duel_ok':if(!g.duel&&from){g.duel={w:from,wn:who,start:g.prod,until:num(d.until,Date.now()+24*H,Date.now(),Date.now()+25*H),mine:null,theirs:null};const m=`🏁 ${who} accepte ton défi !`;log(m);hooks.toast(m)}break;
       case'duel_res':if(g.duel&&g.duel.w===from){g.duel.theirs=num(d.s,0,0,1e7);duelCheck(Date.now())}break;
@@ -367,7 +398,7 @@ const Game=(()=>{
   }
 
   return{T,BIO,PT,defOf,day,dailyReady,claimDaily,roll,acceptOffer,refuseOffer,projInfo,contribute,hooks,need,clean,pub,fresh,tick,rate,mult,cap,maxPop,capSol,ships,atk,def,workers,idle,cnt,BUILD,DECOR,R,RN,JOBS,BASE,WAR_LVL,unlocked,
-    recruit,setJob,build,buildCheck,train,gift,allyReq,allyAccept,refuse,allyBreak,duelReq,duelAccept,war,warCheck,handleEvent,
+    recruit,setJob,build,buildCheck,train,gift,tradeReq,tradeAccept,tradeRefuse,TQ,allyReq,allyAccept,refuse,allyBreak,duelReq,duelAccept,war,warCheck,handleEvent,
     ISLETS,satList,isletCfg,conquer,conquerCheck,conquerChance,
     quest:()=>QUESTS[g.q]||null,checkQuest,ACH,titleOf,setTitle,upInfo,upgrade,upCost,BL,eff,
     get g(){return g},load(o){g=clean(o);fix();return g},export(){const o=JSON.parse(JSON.stringify(g));for(const r of'wsf')o.res[r]=Math.round(o.res[r]*10)/10;o.xp=Math.round(o.xp*10)/10;o.prod=Math.round(o.prod);return o}};
@@ -961,7 +992,7 @@ const Chat=(()=>{
 /* ===== Archipel – interface de jeu : HUD + tiroir Peuple / Craft / Armée / Diplo ===== */
 (()=>{
   const G=()=>Game.g,R=Game.R,fl=n=>Math.floor(n+1e-6);
-  let rt=0,tab='pop',open=false,busy=false,busyT,armed=null,armT,n=0;
+  let trUi=null,rt=0,tab='pop',open=false,busy=false,busyT,armed=null,armT,n=0;
   const cost=c=>'<span class="cost">'+Object.entries(c).map(([r,v])=>`<span class="${G().res[r]>=v?'':'no'}">${R[r]} ${v}</span>`).join('')+'</span>';
   const ago=ms=>{const m=Math.max(1,Math.ceil(ms/6e4));return m>=60?Math.floor(m/60)+' h '+(m%60)+' min':m+' min'};
   const closeBurger=()=>{const m=$('#burgerMenu');if(m)m.classList.remove('on')};
@@ -1033,8 +1064,13 @@ const Chat=(()=>{
     let h='<div class="tip">Rencontre les autres joueurs : cadeaux, alliances, défis de 24 h et guerres.</div>';
     const rq=Object.entries(g.reqs);
     if(rq.length){h+='<div class="box2"><h4>Demandes</h4>';
-      for(const[u,q]of rq)h+=`<div class="bd"><div class="t"><b>${esc(q.n)}</b><span class="muted">${q.t==='ally'?'propose une alliance':'te lance un défi de 24 h'}</span></div><button class="btn pri sm" data-a="acc" data-u="${esc(u)}">Accepter</button><button class="btn sec sm" data-a="ref" data-u="${esc(u)}">Refuser</button></div>`;
+      for(const[u,q]of rq)h+=`<div class="bd"><div class="t"><b>${esc(q.n)}</b><span class="muted">${q.t==='ally'?'propose une alliance':q.t==='trade'?`⚖️ échange : tu reçois ${q.gn} ${R[q.gr]}, tu donnes ${q.wn} ${R[q.wr]}`:'te lance un défi de 24 h'}</span></div><button class="btn pri sm" data-a="acc" data-u="${esc(u)}">Accepter</button><button class="btn sec sm" data-a="ref" data-u="${esc(u)}">Refuser</button></div>`;
       h+='</div>'}
+    if(g.tr)h+=`<div class="box2"><h4>⚖️ Offre en attente</h4><div class="muted">${esc(g.tr.tn)} : tu donnes ${g.tr.gn} ${R[g.tr.gr]} contre ${g.tr.wn} ${R[g.tr.wr]} · ressources mises de côté, rendues si refus ou après 3 jours.</div></div>`;
+    if(trUi){const t=trUi,chip=(a,k,v,on,lab)=>`<button class="btn ${on?'pri':'sec'} sm" data-a="${a}" data-v="${v}">${lab}</button>`;
+      h+=`<div class="box2"><h4>⚖️ Échange avec ${esc(t.n)}</h4><div class="muted">Tu donnes</div><div class="acts">${'wsf'.split('').map(r=>chip('trg','',r,t.gr===r,R[r])).join('')}</div><div class="acts">${Game.TQ.map(n=>chip('trgn','',n,t.gn===n,n)).join('')}</div>
+<div class="muted" style="margin-top:8px">Tu demandes</div><div class="acts">${'wsf'.split('').map(r=>chip('trw','',r,t.wr===r,R[r])).join('')}</div><div class="acts">${Game.TQ.map(n=>chip('trwn','',n,t.wn===n,n)).join('')}</div>
+<div class="muted" style="margin-top:8px"><b>${t.gn} ${R[t.gr]}</b> contre <b>${t.wn} ${R[t.wr]}</b> · le joueur a 12 h pour répondre</div><div class="acts"><button class="btn pri" data-a="trgo">Envoyer l'offre</button><button class="btn sec" data-a="trx">Annuler</button></div></div>`}
     if(g.duel){const d=g.duel;h+=`<div class="box2"><h4>🏁 Défi contre ${esc(d.wn)}</h4><div class="muted">${d.mine==null?`Fin dans ${ago(d.until-now)} · score = production par habitant`:`Ton score : ${d.mine} · en attente de ${esc(d.wn)}…`}</div></div>`}
     for(const u of g.ally){
       const o=Net.others().find(x=>x.uid===u),i=Game.projInfo(u);
@@ -1051,6 +1087,7 @@ const Chat=(()=>{
         h+=`<div class="acts">${['w','s','f'].map(r=>`<button class="btn sec" data-a="gift" data-u="${esc(o.uid)}" data-r="${r}">🎁 ${R[r]}</button>`).join('')}
 <button class="btn sec" data-a="${al?'abreak':'areq'}" data-u="${esc(o.uid)}">${al?'💔 Rompre':'🤝 Alliance'}</button>
 <button class="btn sec" data-a="duel" data-u="${esc(o.uid)}">🏁 Défi 24 h</button>
+<button class="btn sec" data-a="tr" data-u="${esc(o.uid)}" data-n="${esc(o.cfg.n||'')}">⚖️ Échange</button>
 <button class="btn sec" data-a="dm" data-u="${esc(o.uid)}" data-n="${esc(o.name||'')}">✉️ MP</button>
 <button class="btn ${w.ok?'pri':'sec'}" data-a="war" data-u="${esc(o.uid)}" style="${w.ok?'':'opacity:.55'}">${armed===o.uid?'Confirmer ⚔️ ?':'⚔️ Guerre'}</button></div>`}
       h+='</div></div>'});
@@ -1102,8 +1139,15 @@ const Chat=(()=>{
       case'gift':res=Game.gift(d.u,d.r);break;
       case'areq':res=Game.allyReq(d.u);break;
       case'abreak':res=Game.allyBreak(d.u);res={msg:'Alliance rompue'};break;
-      case'acc':{const q=G().reqs[d.u];res=q&&q.t==='duel'?Game.duelAccept(d.u):Game.allyAccept(d.u);break}
-      case'ref':Game.refuse(d.u);break;
+      case'acc':{const q=G().reqs[d.u];res=q&&q.t==='trade'?Game.tradeAccept(d.u):q&&q.t==='duel'?Game.duelAccept(d.u):Game.allyAccept(d.u);break}
+      case'ref':{const q=G().reqs[d.u];if(q&&q.t==='trade')Game.tradeRefuse(d.u);else Game.refuse(d.u);break}
+      case'tr':trUi={u:d.u,n:d.n||'?',gr:'w',gn:50,wr:'s',wn:50};render();$('#dbody').scrollTop=0;return;
+      case'trx':trUi=null;render();return;
+      case'trg':trUi.gr=d.v;if(trUi.wr===d.v)trUi.wr='wsf'.replace(d.v,'')[0];render();return;
+      case'trw':trUi.wr=d.v;if(trUi.gr===d.v)trUi.gr='wsf'.replace(d.v,'')[0];render();return;
+      case'trgn':trUi.gn=+d.v;render();return;
+      case'trwn':trUi.wn=+d.v;render();return;
+      case'trgo':{res=Game.tradeReq(trUi.u,trUi.n,trUi.gr,trUi.gn,trUi.wr,trUi.wn);if(res.ok)trUi=null;break}
       case'dm':closeDr();window.Chat&&Chat.openDm(d.u,d.n);return;
       case'duel':res=Game.duelReq(d.u);break;
       case'war':{
